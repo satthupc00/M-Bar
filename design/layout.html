@@ -1,0 +1,93 @@
+<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>M Bar</title>
+<style>
+:root{--chrome:#1F2126;--panel:#26292F;--line:#363A42;--hover:#2F333A;--stage:#2B2D31;--text:#E8E9EC;--muted:#9BA0AA;--red:#E5383B;--selected-bg:#3A2426;--green:#2EB872;
+--ease-out:cubic-bezier(.22,1,.36,1);--ease-spring:cubic-bezier(.34,1.56,.64,1)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#121316;color:var(--text);font:13px/1.4 "Segoe UI",system-ui,sans-serif;display:grid;place-items:center;padding:20px;user-select:none}
+:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
+.win{width:100%;max-width:880px;background:var(--chrome);border:1px solid var(--line);box-shadow:0 24px 60px #0009;position:relative}
+.top{display:flex;align-items:center;gap:16px;padding:10px 0 10px 14px;min-height:58px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;flex:1}.brand svg{width:34px;height:34px}
+.name{font-size:17px;font-weight:700;line-height:34px;color:#fff;display:flex;align-items:center;gap:6px;white-space:nowrap}.name b{color:var(--red)}
+.latest{font-size:10.5px;font-weight:800;color:var(--green);background:#2eb87224;padding:1px 7px;border-radius:20px;line-height:16px;animation:pop .32s var(--ease-spring)}
+@keyframes pop{from{transform:scale(0)}}@keyframes spin{to{transform:rotate(360deg)}}
+button{font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 12px;cursor:pointer;transition:background-color .12s,border-color .12s,color .12s,transform .22s var(--ease-out)}
+button:hover{border-color:var(--red);transform:translateY(-1px)}button:active{transform:scale(.95)}
+.ib{width:36px;height:36px;padding:0;display:grid;place-items:center}.ib.ok{color:var(--green)}.ib.busy svg{animation:spin .8s linear infinite}
+.wc{display:flex;align-self:stretch;margin:-10px 0}.wc span{width:46px;display:grid;place-items:center}.wc svg{width:10px;height:10px;stroke:#fff;fill:none}
+/* preview */
+.desk{height:210px;position:relative;overflow:hidden;background:#2a4a63}
+.desk>svg{position:absolute;inset:0;width:100%;height:100%}
+.bar{position:absolute;left:0;right:0;bottom:0;height:44px}
+.bg{position:absolute;inset:0;transition:background-color .15s}
+.g{position:absolute;top:0;height:44px;left:0;display:flex;align-items:center;transition:transform .42s var(--ease-out)}
+.t{width:36px;height:44px;display:grid;place-items:center;position:relative}.t i{width:20px;height:20px;border-radius:5px;display:block}
+.t.run::after{content:'';position:absolute;bottom:0;left:4px;right:4px;height:2px;background:#8cc8ff}
+.tray{gap:9px;padding:0 10px;color:#fff;font-size:11px;line-height:1.3;text-align:center;white-space:nowrap}.tray svg{width:14px;height:14px}
+.max{position:absolute;inset:0 0 44px;background:#30333a;display:none;padding:9px 12px;color:var(--muted)}.desk.m .max{display:block}
+.peek{position:absolute;right:10px;top:10px;background:#1F2126e6}
+/* body */
+.cols{display:grid;grid-template-columns:1fr 1fr}
+section{padding:18px 20px}section+section{border-left:1px solid var(--line)}
+h2{font-size:14px;font-weight:700;margin:0 0 12px}
+.row{display:flex;align-items:center;gap:10px;min-height:34px;cursor:pointer}
+input[type=checkbox]{appearance:none;width:16px;height:16px;margin:0;border:1.5px solid #6A707B;border-radius:4px;background:var(--panel);display:inline-grid;place-content:center;cursor:pointer;flex:none;transition:.12s}
+input[type=checkbox]:hover,.row:hover input[type=checkbox]{border-color:var(--red)}
+input[type=checkbox]::after{content:'';width:9px;height:5px;border:2px solid #fff;border-top:0;border-right:0;transform:translateY(-1px) rotate(-45deg) scale(0);transition:transform .22s var(--ease-spring)}
+input[type=checkbox]:checked{background:var(--red);border-color:var(--red)}input[type=checkbox]:checked::after{transform:translateY(-1px) rotate(-45deg) scale(1)}
+.sl{display:grid;grid-template-columns:1fr auto;gap:6px 10px;margin-top:14px}.sl output{font-variant-numeric:tabular-nums;color:var(--muted)}
+input[type=range]{grid-column:1/-1;-webkit-appearance:none;appearance:none;width:100%;height:18px;margin:0;background:transparent;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:linear-gradient(to right,var(--red) var(--f,0%),#474C55 var(--f,0%))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;margin-top:-5px;border-radius:50%;background:#fff;transition:transform .22s var(--ease-spring),box-shadow .22s}
+input[type=range]:hover::-webkit-slider-thumb{transform:scale(1.2);box-shadow:0 0 0 4px #e5383b40}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}.seg button[aria-pressed=true]{background:var(--selected-bg);border-color:var(--red)}
+.sw{display:flex;align-items:center;gap:8px;margin-top:14px}.sw span{flex:1}.sw button{width:26px;height:26px;border-radius:5px;padding:0}.sw button[aria-pressed=true]{box-shadow:0 0 0 2px var(--chrome),0 0 0 4px var(--red)}
+.gen{border-top:1px solid var(--line);padding:10px 20px;display:flex;flex-wrap:wrap;gap:4px 28px;align-items:center}.gen button{margin-left:auto}
+footer{border-top:1px solid var(--line);padding:8px 14px;display:flex;justify-content:space-between;color:var(--muted);font-size:12px}
+.credit{color:#858B96;font-size:11px}
+@media(max-width:640px){.cols{grid-template-columns:1fr}section+section{border-left:0;border-top:1px solid var(--line)}.wc{display:none}.top{padding-right:14px}body{padding:0}.opt{display:none!important}.gen button{margin-left:0}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body><div class="win">
+<header class="top"><div class="brand"><svg viewBox="0 0 512 512"><defs><linearGradient id="a" x2="0" y2="1"><stop stop-color="#5DB0FF"/><stop offset="1" stop-color="#1747B8"/></linearGradient><linearGradient id="r" x2="0" y2="1"><stop stop-color="#FF7E80"/><stop offset="1" stop-color="#C41F22"/></linearGradient></defs><rect x="16" y="166" width="480" height="212" rx="56" fill="#0F2F80"/><rect x="16" y="142" width="480" height="212" rx="56" fill="url(#a)"/><rect x="72" y="204" width="88" height="88" rx="22" fill="#fff"/><rect x="352" y="204" width="88" height="88" rx="22" fill="#fff"/><rect x="186" y="190" width="140" height="140" rx="34" fill="#7E1013"/><rect x="186" y="174" width="140" height="140" rx="34" fill="url(#r)"/></svg>
+<div class="name"><span><b>M</b> Bar</span><span id="lt"></span></div></div>
+<button class="ib" id="upd" title="Kiểm tra cập nhật" aria-label="Kiểm tra cập nhật"><svg class="i" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16M8 16H3v5"/></svg></button>
+<div class="wc" aria-hidden="true"><span><svg viewBox="0 0 10 10"><path d="M0 5h10"/></svg></span><span><svg viewBox="0 0 10 10"><path d="M.5.5h9v9h-9z"/></svg></span><span><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10"/></svg></span></div></header>
+<div class="desk" id="desk"><svg viewBox="0 0 880 210" preserveAspectRatio="xMidYMax slice"><path fill="#35647f" d="M0 0h880v210H0z"/><circle cx="640" cy="70" r="30" fill="#f3d9a4"/><path fill="#2a5068" d="M0 130L130 60l110 70 130-90 150 100 130-60 230 90v60H0z"/><path fill="#e08a5b" d="M0 175l170-45 160 40 210-50 180 45 160-30v75H0z"/><path fill="#7a3f4d" d="M0 195l220-30 240 28 220-25 200 22v20H0z"/></svg>
+<div class="max">Cửa sổ đang phóng to</div>
+<div class="bar"><div class="bg" id="bg"></div>
+<div class="g" id="gs"><div class="t"><svg viewBox="0 0 16 16" width="16" fill="#fff"><path d="M0 2l7-1v6.500H0zM8 .9L16 0v7.500H8zM0 8.500h7V15l-7-1zM8 8.500h8V16l-8-1.100z"/></svg></div></div>
+<div class="g" id="ga"></div>
+<div class="g tray" id="gt"><svg class="i" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></svg><svg class="i" viewBox="0 0 24 24"><path d="M12 20h.01M2 8.800a15 15 0 0 1 20 0M5 12.900a10 10 0 0 1 14 0M8.500 16.400a5 5 0 0 1 7 0"/></svg><svg class="i" viewBox="0 0 24 24"><path d="M11 5 6 9H2v6h4l5 4zM16 9a5 5 0 0 1 0 6"/></svg><span class="opt">ENG</span><span>11:33 PM<br>12/30/2026</span></div></div>
+<button class="peek" id="peek">Thử phóng to cửa sổ</button></div>
+<div class="cols"><section><h2>Dồn vào giữa</h2>
+<label class="row"><input type="checkbox" id="cs" checked>Nút Start</label><label class="row"><input type="checkbox" id="ca" checked>Icon ứng dụng</label><label class="row"><input type="checkbox" id="ct" checked>System tray và đồng hồ</label>
+<div class="sl"><label for="gap">Khoảng cách icon và system tray</label><output id="ogap"></output><input type="range" id="gap" min="0" max="120" value="24"></div>
+<div class="sl"><label for="off">Lệch trái / phải</label><output id="ooff"></output><input type="range" id="off" min="-100" max="100" value="0"></div></section>
+<section><h2>Nền taskbar</h2><div class="seg"><button id="k0" aria-pressed="true">Trong suốt</button><button id="k1" aria-pressed="false">Kính mờ</button></div>
+<div class="sl"><label for="op">Độ trong suốt</label><output id="oop"></output><input type="range" id="op" min="0" max="100" value="70"></div>
+<div class="sw"><span>Màu nền</span><button data-c="16,17,20" style="background:#101114" aria-label="Đen" title="Đen" aria-pressed="true"></button><button data-c="240,241,244" style="background:#f0f1f4" aria-label="Trắng" title="Trắng"></button><button data-c="28,58,110" style="background:#1c3a6e" aria-label="Xanh đậm" title="Xanh đậm"></button><button data-c="110,24,30" style="background:#6e181e" aria-label="Đỏ đậm" title="Đỏ đậm"></button></div>
+<label class="row" style="margin-top:12px"><input type="checkbox" id="solid" checked>Tự đậm lại khi có cửa sổ phóng to</label></section></div>
+<div class="gen"><label class="row"><input type="checkbox" checked>Khởi động cùng Windows</label><label class="row"><input type="checkbox" checked>Áp dụng cho mọi màn hình</label><button id="rs">Trả về taskbar gốc</button></div>
+<footer><span id="st">Đang chạy</span><span class="credit">Created by Mondiro</span></footer></div>
+<script>
+const $=i=>document.getElementById(i);let col='16,17,20',blur=0;
+['#9a7bff','#31a8ff','#2fd07a','#f4c542','#e8825a','#d9dce2','#4a90e2','#f0647a','#ffb347','#37aee2'].forEach((c,i)=>$('ga').insertAdjacentHTML('beforeend',`<div class="t ${i%3==0?'run':''} ${i>4?'opt':''}"><i style="background:${c}"></i></div>`));
+function draw(){const W=$('desk').clientWidth,s=$('gs').offsetWidth,a=$('ga').offsetWidth,t=$('gt').offsetWidth,cs=$('cs').checked,ca=$('ca').checked,ct=$('ct').checked,gap=+$('gap').value;
+ const g=[];if(cs)g.push(['s',s]);if(ca)g.push(['a',a]);if(ct)g.push(['t',t]);
+ const sp=ct&&g.length>1?gap:0,tot=g.reduce((n,x)=>n+x[1],0)+sp,p={s:0,a:s,t:W-t};
+ const lo=(cs?0:s)+(ca?0:a),hi=W-(ct?0:t)-tot;let x=(W-tot)/2+$('off').value/100*(W-tot)/2;x=Math.max(lo,Math.min(hi,x));if(!cs)p.s=0;if(!ca)p.a=cs?0:s;
+ g.forEach(([k,w])=>{if(k=='t')x+=sp;p[k]=x;x+=w});
+ for(const k in p)$('g'+k).style.transform=`translateX(${p[k]}px)`;
+ const m=$('desk').classList.contains('m')&&$('solid').checked,o=m?1:1-$('op').value/100;
+ $('bg').style.backgroundColor=`rgba(${col},${o})`;$('bg').style.backdropFilter=blur?'blur(9px)':'none';
+ const light=col[0]=='2'&&col[1]=='4'&&o>.5;$('gt').style.color=light?'#111':'#fff';$('gs').querySelector('svg').setAttribute('fill',light?'#111':'#fff');
+ $('ogap').value=gap+' px';$('oop').value=$('op').value+'%';const f=+$('off').value;$('ooff').value=f?(f<0?'Trái ':'Phải ')+Math.abs(f)+'%':'Chính giữa';
+ document.querySelectorAll('input[type=range]').forEach(r=>r.style.setProperty('--f',(r.value-r.min)/(r.max-r.min)*100+'%'))}
+document.addEventListener('input',()=>{$('st').textContent='Đang chạy';draw()});addEventListener('resize',draw);
+const kind=n=>{blur=n;$('k0').setAttribute('aria-pressed',!n);$('k1').setAttribute('aria-pressed',!!n);draw()};$('k0').onclick=()=>kind(0);$('k1').onclick=()=>kind(1);
+document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-c]').forEach(x=>x.setAttribute('aria-pressed',x==b));col=b.dataset.c;draw()});
+$('peek').onclick=()=>{$('peek').textContent=$('desk').classList.toggle('m')?'Thu nhỏ cửa sổ':'Thử phóng to cửa sổ';draw()};
+$('rs').onclick=()=>{['cs','ca','ct'].forEach(i=>$(i).checked=false);$('op').value=0;$('off').value=0;document.querySelector('[data-c]').click();kind(0);$('st').textContent='Đang dùng taskbar gốc'};
+$('upd').onclick=()=>{const u=$('upd');u.className='ib busy';$('lt').innerHTML='';setTimeout(()=>{u.className='ib ok';u.title='Kiểm tra cập nhật · Đã là bản mới nhất';$('lt').innerHTML='<span class="latest">latest</span>'},900)};
+draw();</script></body></html>

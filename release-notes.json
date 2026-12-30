@@ -1,0 +1,14 @@
+{
+  "version": "1.0.0",
+  "date": "2026-12-31",
+  "new": [
+    "Dồn nút Start, icon ứng dụng và system tray vào giữa taskbar, bật tắt riêng từng cụm",
+    "Chỉnh khoảng cách icon với system tray, lệch trái / phải",
+    "Nền taskbar trong suốt hoặc kính mờ, chỉnh độ trong suốt và màu",
+    "Tự đậm lại khi có cửa sổ phóng to",
+    "Hỗ trợ nhiều màn hình, khởi động cùng Windows, trả về taskbar gốc bằng 1 nút",
+    "Kiểm tra và cài bản cập nhật ngay trong app"
+  ],
+  "improved": [],
+  "fixed": []
+}

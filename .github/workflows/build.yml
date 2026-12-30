@@ -1,0 +1,46 @@
+name: build
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  build:
+    if: github.ref_name != 'ci-result'
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        shell: pwsh
+        run: |
+          $v = (Get-Content release-notes.json -Raw | ConvertFrom-Json).version
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$v") { throw "tag khac version $v" }
+          "VER=$v" >> $env:GITHUB_ENV
+          dotnet build src/MBar.csproj -c Release -o out -p:Version=$v
+          if ($LASTEXITCODE) { exit 1 }
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) { choco install innosetup -y --no-progress }
+          iscc "/DVer=$v" build/installer.iss
+          if ($LASTEXITCODE) { exit 1 }
+      - name: Test
+        shell: powershell
+        run: |
+          Start-Process "dist\M-Bar-Setup-$env:VER.exe" -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES' -Wait
+          Start-Sleep 3
+          $exe = "$env:LOCALAPPDATA\Programs\M Bar\MBar.exe"
+          Start-Process $exe -ArgumentList '--quit' -Wait
+          Start-Sleep 2
+          & build\test.ps1 $exe *>&1 | Tee-Object -FilePath dist\log.txt
+          if (-not (Select-String -Path dist\log.txt -Pattern '^PASS' -Quiet)) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: result, path: dist }
+      - name: Release
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          $n = Get-Content release-notes.json -Raw -Encoding utf8 | ConvertFrom-Json
+          $t = foreach ($g in @(@('Mới', $n.new), @('Cải thiện', $n.improved), @('Sửa lỗi', $n.fixed))) { if ($g[1].Count) { "## $($g[0])"; $g[1] | ForEach-Object { "- $_" }; '' } }
+          $t -join "`n" | Set-Content notes.md -Encoding utf8
+          gh release create "v$env:VER" "dist/M-Bar-Setup-$env:VER.exe" --title "M Bar $env:VER" --notes-file notes.md

@@ -1,0 +1,110 @@
+<Window x:Class="MBar.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        Title="M Bar" Width="882" Height="646" ResizeMode="CanMinimize" WindowStartupLocation="CenterScreen" Icon="/icon.png"
+        Background="{StaticResource Chrome}" Foreground="{StaticResource Text}" FontFamily="Segoe UI" FontSize="13"
+        UseLayoutRounding="True" SnapsToDevicePixels="True" TextOptions.TextFormattingMode="Display">
+  <shell:WindowChrome.WindowChrome>
+    <shell:WindowChrome CaptionHeight="58" GlassFrameThickness="0,0,0,1" CornerRadius="0" ResizeBorderThickness="0" UseAeroCaptionButtons="False"/>
+  </shell:WindowChrome.WindowChrome>
+  <Border BorderBrush="{StaticResource Line}" BorderThickness="1">
+    <DockPanel>
+      <!-- header -->
+      <Border DockPanel.Dock="Top" Height="58" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1">
+        <DockPanel LastChildFill="False">
+          <Image Source="/icon.png" Width="34" Height="34" Margin="14,0,10,0" RenderOptions.BitmapScalingMode="HighQuality"/>
+          <TextBlock VerticalAlignment="Center" FontSize="17" FontWeight="Bold"><Run Text="M" Foreground="{StaticResource Red}"/><Run Text=" Bar" Foreground="White"/></TextBlock>
+          <Border x:Name="Latest" Visibility="Collapsed" Margin="8,2,0,0" Padding="7,1" CornerRadius="9" Background="#242EB872" VerticalAlignment="Center" RenderTransformOrigin=".5,.5">
+            <Border.RenderTransform><ScaleTransform/></Border.RenderTransform>
+            <TextBlock Text="latest" FontSize="10.5" FontWeight="ExtraBold" Foreground="{StaticResource Green}"/>
+          </Border>
+          <Button x:Name="Close" DockPanel.Dock="Right" Style="{StaticResource Caption}" Tag="#E81123" ToolTip="Đóng cửa sổ (M Bar vẫn chạy ở system tray)" AutomationProperties.Name="Đóng" Click="Close_Click"><Path Data="M0,0 L10,10 M10,0 L0,10" Stroke="White"/></Button>
+          <Button x:Name="Min" DockPanel.Dock="Right" Style="{StaticResource Caption}" Tag="#2F333A" ToolTip="Thu nhỏ" AutomationProperties.Name="Thu nhỏ" Click="Min_Click"><Path Data="M0,5.5 L10,5.5" Stroke="White" SnapsToDevicePixels="True"/></Button>
+          <Button x:Name="Upd" DockPanel.Dock="Right" Width="36" Height="36" Padding="0" Margin="0,0,14,0" ToolTip="Kiểm tra cập nhật" AutomationProperties.Name="Kiểm tra cập nhật" shell:WindowChrome.IsHitTestVisibleInChrome="True" Click="Upd_Click">
+            <Viewbox Width="18" Height="18" RenderTransformOrigin=".5,.5"><Viewbox.RenderTransform><RotateTransform x:Name="UpdSpin"/></Viewbox.RenderTransform>
+              <Canvas Width="24" Height="24"><Path x:Name="UpdIcon" Stroke="{StaticResource Text}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M3,12 A9,9 0 0 1 12,3 A9.75,9.75 0 0 1 18.74,5.74 L21,8 M21,3 L21,8 L16,8 M21,12 A9,9 0 0 1 12,21 A9.75,9.75 0 0 1 5.26,18.26 L3,16 M8,16 L3,16 L3,21"/></Canvas>
+            </Viewbox>
+          </Button>
+          <Button x:Name="Install" DockPanel.Dock="Right" Visibility="Collapsed" Height="36" Margin="0,0,8,0" Background="{StaticResource Red}" BorderBrush="{StaticResource Red}" Foreground="White" shell:WindowChrome.IsHitTestVisibleInChrome="True" Click="Install_Click"/>
+        </DockPanel>
+      </Border>
+
+      <!-- footer -->
+      <Border DockPanel.Dock="Bottom" Height="33" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0">
+        <DockPanel Margin="14,0" LastChildFill="False">
+          <TextBlock x:Name="Status" VerticalAlignment="Center" FontSize="12" Foreground="{StaticResource Muted}"/>
+          <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" FontSize="11" Foreground="#858B96" Text="Created by Mondiro"/>
+        </DockPanel>
+      </Border>
+
+      <!-- xem trước -->
+      <Grid DockPanel.Dock="Top" x:Name="Desk" Height="210" ClipToBounds="True">
+        <Canvas x:Name="Wall" Width="880" Height="210" Background="#35647F" ClipToBounds="True">
+          <Ellipse Canvas.Left="610" Canvas.Top="40" Width="60" Height="60" Fill="#F3D9A4"/>
+          <Path Fill="#2A5068" Data="M0,130 L130,60 240,130 370,40 520,140 650,80 880,170 880,230 0,230 Z"/>
+          <Path Fill="#E08A5B" Data="M0,175 L170,130 330,170 540,120 720,165 880,135 880,210 0,210 Z"/>
+          <Path Fill="#7A3F4D" Data="M0,195 L220,165 460,193 680,168 880,190 880,210 0,210 Z"/>
+        </Canvas>
+        <Border x:Name="MaxWin" Visibility="Collapsed" Background="#30333A" Margin="0,0,0,44"><TextBlock Margin="12,9" Foreground="{StaticResource Muted}" Text="Cửa sổ đang phóng to"/></Border>
+        <Grid Height="44" VerticalAlignment="Bottom" ClipToBounds="True">
+          <Border x:Name="PvBlur" Margin="-20">
+            <Border.Effect><BlurEffect Radius="18"/></Border.Effect>
+            <Border.Background><VisualBrush Visual="{Binding ElementName=Wall}" ViewboxUnits="Absolute" Viewbox="-20,146,920,84" Stretch="Fill"/></Border.Background>
+          </Border>
+          <Border x:Name="PvBg"/>
+          <Canvas x:Name="Pv">
+            <Border x:Name="PvStart" Width="36" Height="44"><Path x:Name="PvLogo" HorizontalAlignment="Center" VerticalAlignment="Center" Data="M0,2 L7,1 7,7.5 0,7.5Z M8,.9 L16,0 16,7.5 8,7.5Z M0,8.5 L7,8.5 7,15 0,14Z M8,8.5 L16,8.5 16,16 8,14.9Z"/></Border>
+            <StackPanel x:Name="PvApps" Orientation="Horizontal" Height="44"/>
+            <StackPanel x:Name="PvTray" Orientation="Horizontal" Height="44">
+              <Path Margin="10,0,5,0" VerticalAlignment="Center" StrokeThickness="1.3" Data="M0,4 L4,0 8,4"/>
+              <Path Margin="5,0" VerticalAlignment="Center" StrokeThickness="1.3" Data="M0,4 A11,11 0 0 1 14,4 M2.500,7 A7,7 0 0 1 11.500,7 M5,10 A3.500,3.500 0 0 1 9,10"/>
+              <Path Margin="5,0" VerticalAlignment="Center" StrokeThickness="1.3" Data="M6,0 L3,3 0,3 0,8 3,8 6,11Z M9,3 A4,4 0 0 1 9,8"/>
+              <TextBlock Margin="6,0,4,0" VerticalAlignment="Center" FontSize="11" Text="ENG"/>
+              <TextBlock x:Name="PvClock" Margin="6,0,10,0" VerticalAlignment="Center" FontSize="11" TextAlignment="Center"/>
+            </StackPanel>
+          </Canvas>
+        </Grid>
+        <Button x:Name="Peek" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="10" Background="#E61F2126" Content="Thử phóng to cửa sổ" Click="Peek_Click"/>
+      </Grid>
+
+      <!-- chung -->
+      <Border DockPanel.Dock="Bottom" Height="56" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0">
+        <DockPanel Margin="20,0" LastChildFill="False">
+          <CheckBox x:Name="Auto" Margin="0,0,28,0" Content="Khởi động cùng Windows"/>
+          <CheckBox x:Name="All" Content="Áp dụng cho mọi màn hình"/>
+          <Button x:Name="Toggle" DockPanel.Dock="Right" VerticalAlignment="Center" Click="Toggle_Click"/>
+        </DockPanel>
+      </Border>
+
+      <Grid>
+        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+        <StackPanel Margin="20,16,20,0">
+          <TextBlock FontSize="14" FontWeight="Bold" Margin="0,0,0,8" Text="Dồn vào giữa"/>
+          <CheckBox x:Name="CStart" Height="34" Content="Nút Start"/>
+          <CheckBox x:Name="CApps" Height="34" Content="Icon ứng dụng"/>
+          <CheckBox x:Name="CTray" Height="34" Content="System tray và đồng hồ"/>
+          <DockPanel Margin="0,12,0,4"><TextBlock x:Name="GapV" DockPanel.Dock="Right" Foreground="{StaticResource Muted}"/><TextBlock Text="Khoảng cách icon và system tray"/></DockPanel>
+          <Slider x:Name="Gap" Maximum="120" AutomationProperties.Name="Khoảng cách icon và system tray"/>
+          <DockPanel Margin="0,12,0,4"><TextBlock x:Name="OffV" DockPanel.Dock="Right" Foreground="{StaticResource Muted}"/><TextBlock Text="Lệch trái / phải"/></DockPanel>
+          <Slider x:Name="Off" Minimum="-100" Maximum="100" ToolTip="Bấm đúp để về chính giữa" AutomationProperties.Name="Lệch trái phải"/>
+        </StackPanel>
+        <Border Grid.Column="1" BorderBrush="{StaticResource Line}" BorderThickness="1,0,0,0">
+          <StackPanel Margin="20,16,20,0">
+            <TextBlock FontSize="14" FontWeight="Bold" Margin="0,0,0,12" Text="Nền taskbar"/>
+            <Grid>
+              <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="8"/><ColumnDefinition/></Grid.ColumnDefinitions>
+              <RadioButton x:Name="KClear" Style="{StaticResource Seg}" GroupName="k" Content="Trong suốt"/>
+              <RadioButton x:Name="KBlur" Style="{StaticResource Seg}" GroupName="k" Grid.Column="2" Content="Kính mờ"/>
+            </Grid>
+            <DockPanel Margin="0,14,0,4"><TextBlock x:Name="OpV" DockPanel.Dock="Right" Foreground="{StaticResource Muted}"/><TextBlock Text="Độ trong suốt"/></DockPanel>
+            <Slider x:Name="Op" AutomationProperties.Name="Độ trong suốt"/>
+            <DockPanel Margin="0,14,0,0" LastChildFill="False">
+              <TextBlock VerticalAlignment="Center" Text="Màu nền"/>
+              <StackPanel x:Name="Colors" DockPanel.Dock="Right" Orientation="Horizontal"/>
+            </DockPanel>
+            <CheckBox x:Name="Solid" Height="34" Margin="0,10,0,0" Content="Tự đậm lại khi có cửa sổ phóng to"/>
+          </StackPanel>
+        </Border>
+      </Grid>
+    </DockPanel>
+  </Border>
+</Window>

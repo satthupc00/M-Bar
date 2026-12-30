@@ -1,0 +1,40 @@
+# Chạy app thật trên taskbar thật, ghi lại vị trí và ảnh chụp màn hình
+param($Exe)
+Add-Type -AssemblyName System.Windows.Forms,System.Drawing,UIAutomationClient,UIAutomationTypes
+Add-Type @"
+using System;using System.Text;using System.Collections.Generic;using System.Runtime.InteropServices;
+public class W{[StructLayout(LayoutKind.Sequential)]public struct R{public int L,T,Rt,B;}
+[DllImport("user32.dll",CharSet=CharSet.Unicode)]public static extern IntPtr FindWindow(string c,string n);
+[DllImport("user32.dll")]public static extern bool GetWindowRect(IntPtr h,out R r);
+[DllImport("user32.dll")]public static extern bool IsWindowVisible(IntPtr h);
+[DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern int GetClassName(IntPtr h,StringBuilder s,int n);
+[DllImport("user32.dll")]public static extern void keybd_event(byte k,byte s,uint f,UIntPtr e);
+delegate bool P(IntPtr h,IntPtr l);[DllImport("user32.dll")]static extern bool EnumChildWindows(IntPtr h,P p,IntPtr l);
+public static string Dump(){var o=new StringBuilder();EnumChildWindows(FindWindow("Shell_TrayWnd",null),(h,l)=>{var s=new StringBuilder(99);GetClassName(h,s,99);R r;GetWindowRect(h,out r);if(IsWindowVisible(h))o.AppendLine(s+" x="+r.L+" w="+(r.Rt-r.L));return true;},IntPtr.Zero);return o.ToString();}
+public static int X(string c){int x=-9999;EnumChildWindows(FindWindow("Shell_TrayWnd",null),(h,l)=>{var s=new StringBuilder(99);GetClassName(h,s,99);if(s.ToString()==c){R r;GetWindowRect(h,out r);x=r.L;}return true;},IntPtr.Zero);return x;}}
+"@
+New-Item -ItemType Directory -Force dist\test | Out-Null
+$script:n=0
+function Shot($name){ $b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object Drawing.Bitmap $b.Width,$b.Height
+  $g=[Drawing.Graphics]::FromImage($i); $g.CopyFromScreen(0,0,0,0,$i.Size); $script:n++; $i.Save("$pwd\dist\test\$($script:n)-$name.png"); "== $name"; [W]::Dump() }
+$S="$env:APPDATA\M Bar\settings.json"
+Get-Process msedge,ServerManager -ErrorAction SilentlyContinue | Stop-Process -Force
+Shot 'goc'
+$p=Start-Process $Exe -ArgumentList '--tray' -PassThru; Start-Sleep 4; Shot 'chay'
+$x0=[W]::X('TrayNotifyWnd'); $s0=[W]::X('Start')
+Start-Process notepad; Start-Process charmap; Start-Process explorer C:\; Start-Sleep 4; Shot 'mo-them-app'
+$jit=@{}; $sw=[Diagnostics.Stopwatch]::StartNew(); while($sw.ElapsedMilliseconds -lt 5000){ $jit["$([W]::X('Start'))/$([W]::X('TrayNotifyWnd'))"]++; Start-Sleep -Milliseconds 5 }
+"== do on dinh 5 giay"; $jit | Format-Table -AutoSize | Out-String
+[W]::keybd_event(0x5B,0,0,[UIntPtr]::Zero);[W]::keybd_event(0x5B,0,2,[UIntPtr]::Zero); Start-Sleep 3; Shot 'start-menu'
+$ae=[Windows.Automation.AutomationElement]::FocusedElement; $q=[Windows.Automation.TreeWalker]::ControlViewWalker
+while($ae){ "focus: $($ae.Current.ClassName) | $($ae.Current.Name) | $($ae.Current.BoundingRectangle)"; $ae=$q.GetParent($ae) }
+[W]::keybd_event(0x1B,0,0,[UIntPtr]::Zero);[W]::keybd_event(0x1B,0,2,[UIntPtr]::Zero); Start-Sleep 1
+Start-Process $Exe; Start-Sleep 4; Shot 'cua-so'
+$p.Refresh(); $c0=$p.TotalProcessorTime.TotalMilliseconds; Start-Sleep 10; $p.Refresh()
+"CPU: $([math]::Round(($p.TotalProcessorTime.TotalMilliseconds-$c0)/100,2))% cua 1 nhan; RAM rieng: $([math]::Round($p.PrivateMemorySize64/1MB)) MB; alive=$(-not $p.HasExited)"
+Start-Process notepad -WindowStyle Maximized; Start-Sleep 3; Shot 'phong-to'
+Start-Process $Exe -ArgumentList '--quit' -Wait; Start-Sleep 2; Shot 'thoat'
+"exit=$($p.HasExited)"; Get-Content $S
+$e=[W]::X('Start'); $t=[W]::X('TrayNotifyWnd')
+if($s0 -le 0 -or $e -ne 0 -or $t -le $x0 -or -not $p.HasExited){ throw "FAIL: chay s=$s0 t=$x0, thoat s=$e t=$t" }
+"PASS"

@@ -1,0 +1,332 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Threading;
+using System.Windows.Automation;
+using System.Windows.Threading;
+using static MBar.Native;
+
+namespace MBar
+{
+    /// <summary>
+    /// Điều khiển taskbar gốc của Windows 10 từ bên ngoài: chỉ dời vị trí các cụm con và đổi nền.
+    /// Chạy trên luồng riêng. Bình thường kiểm tra thưa; khi Windows báo có thay đổi thì kiểm tra dày trong chốc lát.
+    /// </summary>
+    public class TaskbarEngine
+    {
+        class Bar
+        {
+            public IntPtr Hwnd, List;
+            public bool Primary;
+            public List<IntPtr> StartGroup = new List<IntPtr>(), TrayGroup = new List<IntPtr>();
+            public double ContentLeft, ContentWidth;   // vùng có icon, tính trong cửa sổ danh sách
+            public bool Measured, Colored, Moved;
+        }
+
+        const int BurstMs = 900;
+        readonly Dispatcher _d;
+        readonly DispatcherTimer _timer;
+        readonly Stopwatch _clock = Stopwatch.StartNew();
+        readonly WinEventProc _proc;
+        readonly List<IntPtr> _globalHooks = new List<IntPtr>();
+        IntPtr _explorerHook;
+        List<Bar> _bars = new List<Bar>();
+        HashSet<IntPtr> _watched = new HashSet<IntPtr>();
+        HashSet<IntPtr> _maximized = new HashSet<IntPtr>();
+        Settings _s;
+        long _burstUntil, _lastScan = -99999, _lastMeasure = -99999;
+        bool _stopped;
+
+        public TaskbarEngine(Settings s)
+        {
+            _s = s.Clone();
+            _proc = OnWinEvent;
+            using (var ready = new ManualResetEventSlim())
+            {
+                Dispatcher d = null;
+                var t = new Thread(() =>
+                {
+                    d = Dispatcher.CurrentDispatcher;
+                    ready.Set();
+                    Dispatcher.Run();
+                }) { IsBackground = true, Name = "Taskbar" };
+                t.SetApartmentState(ApartmentState.MTA);
+                t.Start();
+                ready.Wait();
+                _d = d;
+            }
+            _timer = new DispatcherTimer(DispatcherPriority.Normal, _d) { Interval = TimeSpan.FromMilliseconds(10) };
+            _timer.Tick += (o, e) => Guard(Tick);
+            _d.BeginInvoke(new Action(() =>
+            {
+                Hook(0x0003, 0x0003);   // đổi cửa sổ đang dùng
+                Hook(0x000B, 0x000B);   // kéo / đổi cỡ xong
+                Hook(0x0016, 0x0017);   // thu nhỏ / mở lại
+                Hook(0x8000, 0x8003);   // tạo / đóng / hiện / ẩn
+                Hook(0x800C, 0x800C);   // đổi tên (nút có chữ sẽ đổi bề ngang)
+                Burst();
+                _timer.Start();
+            }));
+        }
+
+        void Hook(uint a, uint b) => _globalHooks.Add(SetWinEventHook(a, b, IntPtr.Zero, _proc, 0, 0, 0));
+
+        public void Apply(Settings s)
+        {
+            var copy = s.Clone();
+            _d.BeginInvoke(new Action(() => Guard(() =>
+            {
+                if (_stopped) return;
+                bool rescan = copy.AllMonitors != _s.AllMonitors || copy.Enabled != _s.Enabled;
+                _s = copy;
+                if (rescan) Scan();
+                Burst();
+                Tick();
+            })));
+        }
+
+        /// <summary>Trả taskbar về nguyên trạng rồi dừng.</summary>
+        public void Stop()
+        {
+            _d.Invoke(new Action(() =>
+            {
+                if (_stopped) return;
+                _stopped = true;
+                _timer.Stop();
+                foreach (var h in _globalHooks) UnhookWinEvent(h);
+                if (_explorerHook != IntPtr.Zero) UnhookWinEvent(_explorerHook);
+                foreach (var b in _bars) Guard(() => Restore(b));
+            }), TimeSpan.FromSeconds(3));
+            _d.BeginInvokeShutdown(DispatcherPriority.Normal);
+        }
+
+        static void Guard(Action a)
+        {
+            try { a(); }
+            catch (Exception e) { Debug.WriteLine(e); }   // explorer có thể đóng bất cứ lúc nào
+        }
+
+        void Burst() => _burstUntil = _clock.ElapsedMilliseconds + BurstMs;
+
+        void OnWinEvent(IntPtr hook, uint ev, IntPtr h, int idObject, int idChild, uint thread, uint time)
+        {
+            if (_stopped || idObject != 0) return;
+            if (ev == 0x800B)
+            {
+                if (_watched.Contains(h)) { Burst(); Guard(PlaceAll); }
+                return;
+            }
+            if (ev >= 0x8000 && idChild != 0) return;
+            Burst();
+        }
+
+        void Tick()
+        {
+            long now = _clock.ElapsedMilliseconds;
+            bool burst = now < _burstUntil;
+            var want = TimeSpan.FromMilliseconds(burst ? 15 : 120);
+            if (_timer.Interval != want) _timer.Interval = want;
+
+            if (now - _lastScan > 1000 || _bars.Any(b => !IsWindow(b.Hwnd))) Scan();
+            if (!_s.Enabled) return;
+            if (now - _lastMeasure > (burst ? 90 : 2000))
+            {
+                _lastMeasure = now;
+                if (_s.SolidWhenMaximized) FindMaximized();
+                foreach (var b in _bars) Guard(() => Measure(b));
+            }
+            foreach (var b in _bars) Guard(() => Paint(b));
+            PlaceAll();
+        }
+
+        void PlaceAll()
+        {
+            if (!_s.Enabled) return;
+            foreach (var b in _bars) Guard(() => Place(b));
+        }
+
+        // ---------- tìm taskbar ----------
+
+        void Scan()
+        {
+            _lastScan = _clock.ElapsedMilliseconds;
+            var found = new List<Bar>();
+            var primary = FindWindow("Shell_TrayWnd", null);
+            if (primary != IntPtr.Zero) found.Add(Describe(primary, true));
+            foreach (var h in Children(IntPtr.Zero, "Shell_SecondaryTrayWnd")) found.Add(Describe(h, false));
+
+            var keep = new List<Bar>();
+            foreach (var n in found)
+            {
+                var old = _bars.FirstOrDefault(b => b.Hwnd == n.Hwnd);
+                bool use = _s.Enabled && (n.Primary || _s.AllMonitors);
+                if (old != null)
+                {
+                    n.Colored = old.Colored; n.Moved = old.Moved;
+                    n.ContentLeft = old.ContentLeft; n.ContentWidth = old.ContentWidth;
+                    n.Measured = old.Measured && old.List == n.List;
+                    // giữ thứ tự gốc đã ghi nhận trước khi dời
+                    n.StartGroup = Reorder(n.StartGroup, old.StartGroup);
+                    n.TrayGroup = Reorder(n.TrayGroup, old.TrayGroup);
+                }
+                if (!use) { if (n.Colored || n.Moved) Guard(() => Restore(n)); }
+                keep.Add(n);
+            }
+            bool changed = keep.Count != _bars.Count || keep.Any(n => _bars.All(o => o.Hwnd != n.Hwnd));
+            _bars = keep.Where(n => n.Primary || _s.AllMonitors).ToList();
+            _watched = new HashSet<IntPtr>(_bars.SelectMany(b => b.StartGroup.Concat(b.TrayGroup).Concat(new[] { b.List, b.Hwnd })));
+
+            if (changed || _explorerHook == IntPtr.Zero)
+            {
+                if (_explorerHook != IntPtr.Zero) UnhookWinEvent(_explorerHook);
+                _explorerHook = IntPtr.Zero;
+                if (primary != IntPtr.Zero)
+                {
+                    GetWindowThreadProcessId(primary, out uint pid);
+                    _explorerHook = SetWinEventHook(0x800B, 0x800B, IntPtr.Zero, _proc, pid, 0, 0);
+                }
+                _lastMeasure = -99999;
+                Burst();
+            }
+        }
+
+        static List<IntPtr> Reorder(List<IntPtr> now, List<IntPtr> before) =>
+            before.Where(now.Contains).Concat(now.Where(h => !before.Contains(h))).ToList();
+
+        static Bar Describe(IntPtr hwnd, bool primary)
+        {
+            var b = new Bar { Hwnd = hwnd, Primary = primary };
+            foreach (var c in Children(hwnd))
+            {
+                var cls = ClassName(c);
+                if (cls == "ReBarWindow32")
+                {
+                    var sw = FindWindowEx(c, IntPtr.Zero, "MSTaskSwWClass", null);
+                    if (sw != IntPtr.Zero) b.List = FindWindowEx(sw, IntPtr.Zero, "MSTaskListWClass", null);
+                    continue;
+                }
+                if (cls == "WorkerW")
+                {
+                    var l = FindWindowEx(c, IntPtr.Zero, "MSTaskListWClass", null);
+                    if (l != IntPtr.Zero) b.List = l;
+                    continue;
+                }
+                if (!IsWindowVisible(c) || !GetWindowRect(c, out var r) || r.Width <= 0) continue;
+                if (cls == "TrayNotifyWnd" || cls == "ClockButton" || cls.StartsWith("DynamicContent")) b.TrayGroup.Add(c);
+                else if (cls == "Start" || cls == "TrayButton" || cls == "TrayDummySearchControl") b.StartGroup.Add(c);
+            }
+            b.StartGroup = b.StartGroup.OrderBy(h => ClassName(h) == "Start" ? int.MinValue : Left(h)).ToList();
+            b.TrayGroup = b.TrayGroup.OrderBy(h => ClassName(h) == "TrayNotifyWnd" ? int.MaxValue : Left(h)).ToList();
+            return b;
+        }
+
+        static int Left(IntPtr h) { GetWindowRect(h, out var r); return r.Left; }
+        static int WidthOf(IEnumerable<IntPtr> hs) => hs.Sum(h => GetWindowRect(h, out var r) ? r.Width : 0);
+
+        // ---------- đo cụm icon ----------
+
+        static readonly Condition Buttons = new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button);
+
+        static void Measure(Bar b)
+        {
+            if (b.List == IntPtr.Zero) return;
+            var req = new CacheRequest { AutomationElementMode = AutomationElementMode.None };
+            req.Add(AutomationElement.BoundingRectangleProperty);
+            AutomationElementCollection all;
+            if (!GetWindowRect(b.List, out var before)) return;
+            using (req.Activate())
+                all = AutomationElement.FromHandle(b.List).FindAll(TreeScope.Descendants, Buttons);
+            if (!GetWindowRect(b.List, out var after) || after.Left != before.Left) return;  // vừa bị dời, đo lại sau
+
+            double l = double.MaxValue, r = double.MinValue;
+            foreach (AutomationElement e in all)
+            {
+                var q = e.Cached.BoundingRectangle;
+                if (q.IsEmpty || q.Width < 1 || double.IsInfinity(q.Width)) continue;
+                l = Math.Min(l, q.Left); r = Math.Max(r, q.Right);
+            }
+            if (r > l) { b.ContentLeft = l - before.Left; b.ContentWidth = r - l; }
+            else { b.ContentLeft = 0; b.ContentWidth = 0; }
+            b.Measured = true;
+        }
+
+        // ---------- dời vị trí ----------
+
+        void Place(Bar b)
+        {
+            if (!b.Measured || !GetWindowRect(b.Hwnd, out var bar)) return;
+            if (bar.Height > bar.Width) return;   // taskbar dọc: chỉ đổi nền
+            var p = BarLayout.Compute(bar.Width, WidthOf(b.StartGroup), b.ContentWidth, WidthOf(b.TrayGroup), _s, GetDpiForWindow(b.Hwnd) / 96.0);
+            Pack(b.StartGroup, bar.Left, p.Start, true);
+            Pack(b.TrayGroup, bar.Left, p.Tray, true);
+            MoveList(b, bar.Left + (int)Math.Round(p.Apps - b.ContentLeft), !_s.CenterApps);
+            b.Moved = true;
+        }
+
+        static void Pack(List<IntPtr> group, int barLeft, double x, bool raise)
+        {
+            foreach (var h in group)
+            {
+                if (!GetWindowRect(h, out var r)) continue;
+                MoveChild(h, r, barLeft, barLeft + (int)Math.Round(x), raise);
+                x += r.Width;
+            }
+        }
+
+        static void MoveList(Bar b, int screenX, bool natural)
+        {
+            if (b.List == IntPtr.Zero || !GetWindowRect(b.List, out var r)) return;
+            var parent = GetParent(b.List);
+            if (!GetWindowRect(parent, out var pr)) return;
+            MoveChild(b.List, r, pr.Left, natural ? pr.Left : screenX, false);
+        }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr GetParent(IntPtr h);
+
+        static void MoveChild(IntPtr h, RECT now, int parentLeft, int screenX, bool raise)
+        {
+            if (now.Left == screenX) return;
+            GetWindowRect(GetParent(h), out var pr);
+            SetWindowPos(h, IntPtr.Zero, screenX - parentLeft, now.Top - pr.Top, 0, 0,
+                SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOSENDCHANGING | SWP_ASYNC | (raise ? 0 : SWP_NOZORDER));
+        }
+
+        // ---------- nền ----------
+
+        void Paint(Bar b)
+        {
+            var c = (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(_s.Color);
+            bool solid = _s.SolidWhenMaximized && _maximized.Contains(MonitorFromWindow(b.Hwnd, 2));
+            uint a = solid ? 255u : (uint)Math.Round(255 * (1 - _s.Transparency / 100.0));
+            if (_s.Blur && !solid && a == 0) a = 1;
+            SetAccent(b.Hwnd, _s.Blur && !solid ? 3 : 2, a << 24 | (uint)c.B << 16 | (uint)c.G << 8 | c.R);
+            b.Colored = true;
+        }
+
+        void FindMaximized()
+        {
+            var set = new HashSet<IntPtr>();
+            EnumWindows((h, l) =>
+            {
+                if (IsZoomed(h) && IsWindowVisible(h) && !IsIconic(h) && !IsCloaked(h)) set.Add(MonitorFromWindow(h, 2));
+                return true;
+            }, IntPtr.Zero);
+            _maximized = set;
+        }
+
+        // ---------- hoàn trả ----------
+
+        static void Restore(Bar b)
+        {
+            if (b.Moved && GetWindowRect(b.Hwnd, out var bar) && bar.Width > bar.Height)
+            {
+                Pack(b.StartGroup, bar.Left, 0, false);
+                Pack(b.TrayGroup, bar.Left, bar.Width - WidthOf(b.TrayGroup), false);
+                MoveList(b, 0, true);
+            }
+            if (b.Colored) PostMessage(b.Hwnd, WM_DWMCOMPOSITIONCHANGED, (IntPtr)1, IntPtr.Zero);
+            b.Moved = b.Colored = false;
+        }
+    }
+}
