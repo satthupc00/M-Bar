@@ -33,7 +33,7 @@ Start-Process $Exe; Start-Sleep 4; Shot 'cua-so'
 $p.Refresh(); $c0=$p.TotalProcessorTime.TotalMilliseconds; Start-Sleep 10; $p.Refresh()
 "CPU: $([math]::Round(($p.TotalProcessorTime.TotalMilliseconds-$c0)/100,2))% cua 1 nhan; RAM rieng: $([math]::Round($p.PrivateMemorySize64/1MB)) MB; alive=$(-not $p.HasExited)"
 Start-Process notepad -WindowStyle Maximized; Start-Sleep 3; Shot 'phong-to'
-Start-Process $Exe -ArgumentList '--quit' -Wait; Start-Sleep 2; Shot 'thoat'
+$null=(Start-Process $Exe -ArgumentList '--quit' -PassThru).WaitForExit(15000); Start-Sleep 2; Shot 'thoat'
 "exit=$($p.HasExited)"; Get-Content $S
 $e=[W]::X('Start'); $t=[W]::X('TrayNotifyWnd')
 if($s0 -le 0 -or $e -ne 0 -or $t -le $x0 -or -not $p.HasExited){ throw "FAIL: chay s=$s0 t=$x0, thoat s=$e t=$t" }
