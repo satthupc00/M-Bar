@@ -17,8 +17,8 @@
             <Border.RenderTransform><ScaleTransform/></Border.RenderTransform>
             <TextBlock Text="latest" FontSize="10.5" FontWeight="ExtraBold" Foreground="{StaticResource Green}"/>
           </Border>
-          <Button x:Name="Close" DockPanel.Dock="Right" Style="{StaticResource Caption}" Tag="#E81123" ToolTip="Đóng cửa sổ (M Bar vẫn chạy ở system tray)" AutomationProperties.Name="Đóng" Click="Close_Click"><Path Data="M0,0 L10,10 M10,0 L0,10" Stroke="White"/></Button>
-          <Button x:Name="Min" DockPanel.Dock="Right" Style="{StaticResource Caption}" Tag="#2F333A" ToolTip="Thu nhỏ" AutomationProperties.Name="Thu nhỏ" Click="Min_Click"><Path Data="M0,5.5 L10,5.5" Stroke="White" SnapsToDevicePixels="True"/></Button>
+          <Button x:Name="BtnClose" DockPanel.Dock="Right" Style="{StaticResource Caption}" Tag="#E81123" ToolTip="Đóng cửa sổ (M Bar vẫn chạy ở system tray)" AutomationProperties.Name="Đóng" Click="Close_Click"><Path Data="M0,0 L10,10 M10,0 L0,10" Stroke="White"/></Button>
+          <Button x:Name="BtnMin" DockPanel.Dock="Right" Style="{StaticResource Caption}" Tag="#2F333A" ToolTip="Thu nhỏ" AutomationProperties.Name="Thu nhỏ" Click="Min_Click"><Path Data="M0,5.5 L10,5.5" Stroke="White" SnapsToDevicePixels="True"/></Button>
           <Button x:Name="Upd" DockPanel.Dock="Right" Width="36" Height="36" Padding="0" Margin="0,0,14,0" ToolTip="Kiểm tra cập nhật" AutomationProperties.Name="Kiểm tra cập nhật" shell:WindowChrome.IsHitTestVisibleInChrome="True" Click="Upd_Click">
             <Viewbox Width="18" Height="18" RenderTransformOrigin=".5,.5"><Viewbox.RenderTransform><RotateTransform x:Name="UpdSpin"/></Viewbox.RenderTransform>
               <Canvas Width="24" Height="24"><Path x:Name="UpdIcon" Stroke="{StaticResource Text}" StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M3,12 A9,9 0 0 1 12,3 A9.75,9.75 0 0 1 18.74,5.74 L21,8 M21,3 L21,8 L16,8 M21,12 A9,9 0 0 1 12,21 A9.75,9.75 0 0 1 5.26,18.26 L3,16 M8,16 L3,16 L3,21"/></Canvas>

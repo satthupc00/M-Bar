@@ -111,7 +111,7 @@ namespace MBar
             e.BeginAnimation(Canvas.LeftProperty, new DoubleAnimation(x, TimeSpan.FromMilliseconds(350)) { EasingFunction = new QuinticEase() });
         }
 
-        void Close_Click(object o, RoutedEventArgs e) => base.Close();
+        void Close_Click(object o, RoutedEventArgs e) => Close();
         void Min_Click(object o, RoutedEventArgs e) => WindowState = WindowState.Minimized;
 
         void Peek_Click(object o, RoutedEventArgs e)

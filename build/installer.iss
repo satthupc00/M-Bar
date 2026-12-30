@@ -43,6 +43,9 @@ function PrepareToInstall(var NeedsRestart: Boolean): String;
 var Code: Integer;
 begin
   if FileExists(ExpandConstant('{app}\MBar.exe')) then
+  begin
     Exec(ExpandConstant('{app}\MBar.exe'), '--quit', '', SW_HIDE, ewWaitUntilTerminated, Code);
+    Sleep(1000);
+  end;
   Result := '';
 end;
