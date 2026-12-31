@@ -12,7 +12,8 @@ public class W{[StructLayout(LayoutKind.Sequential)]public struct R{public int L
 delegate bool P(IntPtr h,IntPtr l);[DllImport("user32.dll")]static extern bool EnumChildWindows(IntPtr h,P p,IntPtr l);
 public static string Dump(){var o=new StringBuilder();EnumChildWindows(FindWindow("Shell_TrayWnd",null),(h,l)=>{var s=new StringBuilder(99);GetClassName(h,s,99);R r;GetWindowRect(h,out r);if(IsWindowVisible(h))o.AppendLine(s+" x="+r.L+" w="+(r.Rt-r.L));return true;},IntPtr.Zero);return o.ToString();}
 [DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern int GetWindowText(IntPtr h,StringBuilder s,int n);[DllImport("user32.dll")]static extern bool EnumWindows(P p,IntPtr l);[DllImport("dwmapi.dll")]static extern int DwmGetWindowAttribute(IntPtr h,int a,out int v,int s);[DllImport("user32.dll")]public static extern bool SetWindowPos(IntPtr h,IntPtr a,int x,int y,int w,int c,uint f);[DllImport("user32.dll")]static extern uint GetWindowThreadProcessId(IntPtr h,out int p);
-public static string Core(int dx){var o=new StringBuilder();EnumWindows((h,l)=>{var s=new StringBuilder(99);GetClassName(h,s,99);int c;DwmGetWindowAttribute(h,14,out c,4);if(IsWindowVisible(h)&&c==0&&s.ToString()!="Shell_TrayWnd"){var t=new StringBuilder(99);GetWindowText(h,t,99);R r;GetWindowRect(h,out r);int pid;GetWindowThreadProcessId(h,out pid);string pn="";try{pn=System.Diagnostics.Process.GetProcessById(pid).ProcessName;}catch{}string m="";if(dx!=0&&s.ToString()=="Windows.UI.Core.CoreWindow")m=" move="+SetWindowPos(h,IntPtr.Zero,r.L+dx,r.T,0,0,0x15);o.AppendLine("  top "+s+" | "+t+" | "+pn+" | "+r.L+","+r.T+","+r.Rt+","+r.B+m);}return true;},IntPtr.Zero);return o.ToString();}
+[DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern IntPtr FindWindowEx(IntPtr p,IntPtr a,string c,string n);
+public static string Core(int dx){var o=new StringBuilder();IntPtr h=IntPtr.Zero;while((h=FindWindowEx(IntPtr.Zero,h,"Windows.UI.Core.CoreWindow",null))!=IntPtr.Zero){int c;DwmGetWindowAttribute(h,14,out c,4);var t=new StringBuilder(99);GetWindowText(h,t,99);R r;GetWindowRect(h,out r);string m="";if(dx!=0&&c==0)m=" move="+SetWindowPos(h,IntPtr.Zero,r.L+dx,r.T,0,0,0x15)+" err="+Marshal.GetLastWin32Error();o.AppendLine("  core "+t+" cloak="+c+" vis="+IsWindowVisible(h)+" "+r.L+","+r.T+","+r.Rt+","+r.B+m);}return o.ToString();}
 public static int X(string c){int x=-9999;EnumChildWindows(FindWindow("Shell_TrayWnd",null),(h,l)=>{var s=new StringBuilder(99);GetClassName(h,s,99);if(s.ToString()==c){R r;GetWindowRect(h,out r);x=r.L;}return true;},IntPtr.Zero);return x;}}
 "@
 New-Item -ItemType Directory -Force dist\test | Out-Null
@@ -36,6 +37,11 @@ $p.Refresh(); $c0=$p.TotalProcessorTime.TotalMilliseconds; Start-Sleep 10; $p.Re
 Start-Process notepad -WindowStyle Maximized; Start-Sleep 3; Shot 'phong-to'
 $null=(Start-Process $Exe -ArgumentList '--quit' -PassThru).WaitForExit(15000); Start-Sleep 2; Shot 'thoat'
 "exit=$($p.HasExited)"; Get-Content $S; Get-Content "$env:APPDATA\M Bar\log.txt" -Encoding UTF8
-$e=[W]::X('Start'); $t=[W]::X('TrayNotifyWnd')
-if($s0 -le 0 -or $e -ne 0 -or $t -le $x0 -or -not $p.HasExited){ throw "FAIL: chay s=$s0 t=$x0, thoat s=$e t=$t" }
+$e0=[W]::X('Start'); $t0=[W]::X('TrayNotifyWnd'); $dead=$p.HasExited
+$j=Get-Content $S -Raw | ConvertFrom-Json; $j.Blur=$true; $j.CenterTray=$false; $j.Color='#1C3A6E'; $j | ConvertTo-Json | Set-Content $S
+Stop-Process -Name notepad -Force; $p2=Start-Process $Exe -ArgumentList '--tray' -PassThru; Start-Sleep 3; Shot 'kinh-mo-tray-goc'
+Stop-Process -Name explorer -Force; Start-Sleep 8; Shot 'explorer-khoi-dong-lai'; "song=$(-not $p2.HasExited)"
+$null=(Start-Process $Exe -ArgumentList '--quit' -PassThru).WaitForExit(15000)
+$e=$e0; $t=$t0
+if($s0 -le 0 -or $e -ne 0 -or $t -le $x0 -or -not $dead){ throw "FAIL: chay s=$s0 t=$x0, thoat s=$e t=$t" }
 "PASS"

@@ -156,6 +156,7 @@ namespace MBar
             if (primary != IntPtr.Zero) found.Add(Describe(primary, true));
             foreach (var h in Children(IntPtr.Zero, "Shell_SecondaryTrayWnd")) found.Add(Describe(h, false));
 
+            bool shellOpen = ClassName(GetForegroundWindow()) == "Windows.UI.Core.CoreWindow";
             var keep = new List<Bar>();
             foreach (var n in found)
             {
@@ -166,9 +167,17 @@ namespace MBar
                     n.Colored = old.Colored; n.Moved = old.Moved;
                     n.ContentLeft = old.ContentLeft; n.ContentWidth = old.ContentWidth;
                     n.Measured = old.Measured && old.List == n.List;
-                    // giữ thứ tự gốc đã ghi nhận trước khi dời
-                    n.StartGroup = Reorder(n.StartGroup, old.StartGroup);
-                    n.TrayGroup = Reorder(n.TrayGroup, old.TrayGroup);
+                    if (shellOpen)
+                    {
+                        // Start / Search đang mở: Windows tạm ẩn vài cụm, giữ nguyên để icon không nhảy chỗ
+                        n.StartGroup = old.StartGroup.Where(IsWindow).ToList();
+                        n.TrayGroup = old.TrayGroup.Where(IsWindow).ToList();
+                    }
+                    else
+                    {
+                        n.StartGroup = Reorder(n.StartGroup, old.StartGroup);
+                        n.TrayGroup = Reorder(n.TrayGroup, old.TrayGroup);
+                    }
                 }
                 if (!use) { if (n.Colored || n.Moved) Guard(() => Restore(n)); }
                 keep.Add(n);
@@ -191,8 +200,14 @@ namespace MBar
             }
         }
 
+        /// <summary>Giữ thứ tự gốc đã ghi nhận trước khi dời; Start luôn đầu tiên, ô tìm kiếm kế tiếp.</summary>
         static List<IntPtr> Reorder(List<IntPtr> now, List<IntPtr> before) =>
-            before.Where(now.Contains).Concat(now.Where(h => !before.Contains(h))).ToList();
+            before.Where(now.Contains).Concat(now.Where(h => !before.Contains(h))).OrderBy(Rank).ToList();
+
+        static int Rank(IntPtr h)
+        {
+            switch (ClassName(h)) { case "Start": return 0; case "TrayDummySearchControl": return 1; case "TrayNotifyWnd": return 9; default: return 2; }
+        }
 
         static Bar Describe(IntPtr hwnd, bool primary)
         {
@@ -216,8 +231,8 @@ namespace MBar
                 if (cls == "TrayNotifyWnd" || cls == "ClockButton" || cls.StartsWith("DynamicContent")) b.TrayGroup.Add(c);
                 else if (cls == "Start" || cls == "TrayButton" || cls == "TrayDummySearchControl") b.StartGroup.Add(c);
             }
-            b.StartGroup = b.StartGroup.OrderBy(h => ClassName(h) == "Start" ? int.MinValue : Left(h)).ToList();
-            b.TrayGroup = b.TrayGroup.OrderBy(h => ClassName(h) == "TrayNotifyWnd" ? int.MaxValue : Left(h)).ToList();
+            b.StartGroup = b.StartGroup.OrderBy(Rank).ThenBy(Left).ToList();
+            b.TrayGroup = b.TrayGroup.OrderBy(Rank).ThenBy(Left).ToList();
             return b;
         }
 
