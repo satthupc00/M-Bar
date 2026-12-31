@@ -22,7 +22,7 @@ New-Item -ItemType Directory -Force dist\test | Out-Null
 $script:n=0
 function Shot($name){ $b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object Drawing.Bitmap $b.Width,$b.Height
   $g=[Drawing.Graphics]::FromImage($i); $g.CopyFromScreen(0,0,0,0,$i.Size); $script:n++; if($name -notin 'goc','thoat'){ $z=[W]::Rgn().Split('-'); if($z.Count -eq 2){ foreach($x in ([int]$z[0]-6),([int]$z[1]+5)){ if($x -ge 0 -and $x -lt $b.Width){
-    $a=$i.GetPixel($x,$b.Height-34); $c=$i.GetPixel($x,$b.Height-3); $u=$i.GetPixel($x,$b.Height-46); $d=[math]::Abs($a.R-$u.R)+[math]::Abs($a.G-$u.G)+[math]::Abs($a.B-$u.B); "ngoai vung x=$x lech mau so voi hinh nen: $d (day $($c.R),$($c.G),$($c.B))" } } } }
+    $a=$i.GetPixel($x,$b.Height-34); $c=$i.GetPixel($x,$b.Height-3); $u=$i.GetPixel($x,$b.Height-46); $d=[math]::Abs($a.R-$u.R)+[math]::Abs($a.G-$u.G)+[math]::Abs($a.B-$u.B); $s2=[math]::Abs($c.R-$u.R)+[math]::Abs($c.G-$u.G)+[math]::Abs($c.B-$u.B); "ngoai vung x=$x day thanh lech so voi phia tren: $s2" } } } }
   $i.Save("$pwd\dist\test\$($script:n)-$name.png"); "== $name"; "vung nen: $([W]::Rgn())"; [W]::Dump() }
 $S="$env:APPDATA\M Bar\settings.json"
 Get-Process msedge,ServerManager -ErrorAction SilentlyContinue | Stop-Process -Force

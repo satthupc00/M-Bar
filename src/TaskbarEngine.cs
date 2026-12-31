@@ -418,16 +418,25 @@ namespace MBar
             }
             if (SetWindowRgn(b.Hwnd, all, true) == 0) { DeleteObject(all); return; }
             b.Shape = key;   // từ đây Windows giữ vùng này
-            // Windows chỉ cập nhật nền theo hình mới khi kiểu nền đổi, nên tắt rồi bật lại ngay
-            SetAccent(b.Hwnd, 0, 0);
-            Paint(b);
+            RefreshBackground(b);
         }
 
-        static void ClearShape(Bar b)
+        void ClearShape(Bar b)
         {
             if (b.Shape == null) return;
             SetWindowRgn(b.Hwnd, IntPtr.Zero, true);
             b.Shape = null;
+            RefreshBackground(b);
+        }
+
+        /// <summary>
+        /// Nền không tự theo hình cắt mới. Đã thử 15 cách (tô lại, vẽ lại, đổi cỡ...), chỉ cách này có tác dụng:
+        /// báo cho taskbar là chế độ hiển thị đã đổi, chờ nó xử lý xong rồi tô nền lại.
+        /// </summary>
+        void RefreshBackground(Bar b)
+        {
+            SendMessageTimeout(b.Hwnd, WM_DWMCOMPOSITIONCHANGED, (IntPtr)1, IntPtr.Zero, 2, 300, out _);
+            Paint(b);
         }
 
         // ---------- nền ----------
@@ -455,7 +464,7 @@ namespace MBar
 
         // ---------- hoàn trả ----------
 
-        static void Restore(Bar b)
+        void Restore(Bar b)
         {
             ClearShape(b);
             if (b.Moved && GetWindowRect(b.Hwnd, out var bar) && bar.Width > bar.Height)
