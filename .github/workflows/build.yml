@@ -2,7 +2,6 @@ name: build
 on:
   push:
     branches: ['**']
-    tags: ['v*']
 permissions:
   contents: write
 jobs:
@@ -16,7 +15,6 @@ jobs:
         shell: pwsh
         run: |
           $v = (Get-Content release-notes.json -Raw | ConvertFrom-Json).version
-          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$v") { throw "tag khac version $v" }
           "VER=$v" >> $env:GITHUB_ENV
           dotnet build src/MBar.csproj -c Release -o out -p:Version=$v
           if ($LASTEXITCODE) { exit 1 }
@@ -35,7 +33,7 @@ jobs:
           & build\test.ps1 $exe *>&1 | Tee-Object -FilePath dist\log.txt
           if (-not (Select-String -Path dist\log.txt -Pattern '^PASS' -Quiet)) { exit 1 }
       - name: Luu anh test
-        if: always() && github.ref_type != 'tag'
+        if: always()
         shell: bash
         run: |
           cd dist/test && git init -q -b ci-result && git add . && git -c user.name=ci -c user.email=ci@localhost commit -qm "anh test"
@@ -44,11 +42,14 @@ jobs:
         if: always()
         with: { name: result, path: dist }
       - name: Release
-        if: github.ref_type == 'tag'
+        if: github.ref_name == 'main'
         shell: pwsh
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
+          # chi phat hanh khi version trong release-notes.json chua co ban nao
+          gh release view "v$env:VER" 2>$null | Out-Null
+          if ($LASTEXITCODE -eq 0) { "da co ban v$env:VER"; exit 0 }
           $n = Get-Content release-notes.json -Raw -Encoding utf8 | ConvertFrom-Json
           $t = foreach ($g in @(@('Mới', $n.new), @('Cải thiện', $n.improved), @('Sửa lỗi', $n.fixed))) { if ($g[1].Count) { "## $($g[0])"; $g[1] | ForEach-Object { "- $_" }; '' } }
           $t -join "`n" | Set-Content notes.md -Encoding utf8
-          gh release create "v$env:VER" "dist/M-Bar-Setup-$env:VER.exe" --title "M Bar $env:VER" --notes-file notes.md
+          gh release create "v$env:VER" "dist/M-Bar-Setup-$env:VER.exe" --title "M Bar $env:VER" --target $env:GITHUB_SHA --notes-file notes.md
