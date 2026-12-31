@@ -73,7 +73,7 @@ namespace MBar
 
         // ---------- bảng Start và Search bung theo nút Start ----------
 
-        class Flyout { public bool Start; public int Natural, Set = int.MinValue; }
+        class Flyout { public bool Start; public RECT Last; public bool Moved; }
         readonly Dictionary<IntPtr, Flyout> _flyouts = new Dictionary<IntPtr, Flyout>();
         readonly HashSet<IntPtr> _otherCore = new HashSet<IntPtr>();
 
@@ -103,19 +103,27 @@ namespace MBar
                 if (b == null || b.StartGroup.Count == 0 || !b.Measured) continue;
                 if (!GetWindowRect(b.Hwnd, out var bar) || bar.Height > bar.Width) continue;
                 var f = kv.Value;
-                if (r.Left != f.Set) f.Natural = f.Start ? bar.Left : r.Left;
+                // Windows đặt vị trí qua vài bước: chỉ dời khi cửa sổ đã đứng yên, tránh ghi đè nửa chừng
+                bool still = r.Left == f.Last.Left && r.Top == f.Last.Top && r.Bottom == f.Last.Bottom;
+                f.Last = r;
+                if (!still || !f.Start && IsCloaked(kv.Key)) continue;
+                var box = f.Start ? IntPtr.Zero : b.StartGroup.FirstOrDefault(h => ClassName(h) == "TrayDummySearchControl");
                 // chừa đủ chỗ để bảng không tràn ra ngoài mép phải
-                int room = bar.Width - (int)(660 * GetDpiForWindow(b.Hwnd) / 96.0);
-                int want = f.Natural + Math.Max(0, Math.Min(Left(b.StartGroup[0]) - bar.Left, room));
-                if (r.Left != want) SlideWindow(kv.Key, want, r.Top);
-                f.Set = want;
+                int room = bar.Right - (int)(660 * GetDpiForWindow(b.Hwnd) / 96.0);
+                int want = box != IntPtr.Zero ? Left(box) : Math.Max(bar.Left, Math.Min(Left(b.StartGroup[0]), room));
+                if (r.Left == want) continue;
+                SlideWindow(kv.Key, want, r.Top);
+                f.Moved = true;
             }
         }
 
         void RestoreFlyouts()
         {
-            foreach (var kv in _flyouts)
-                if (GetWindowRect(kv.Key, out var r) && r.Left == kv.Value.Set) SlideWindow(kv.Key, kv.Value.Natural, r.Top);
+            foreach (var kv in _flyouts.Where(k => k.Value.Start && k.Value.Moved))
+            {
+                var b = _bars.FirstOrDefault(x => MonitorFromWindow(x.Hwnd, 2) == MonitorFromWindow(kv.Key, 2));
+                if (b != null && GetWindowRect(kv.Key, out var r)) SlideWindow(kv.Key, Left(b.Hwnd), r.Top);
+            }
             _flyouts.Clear();
         }
 

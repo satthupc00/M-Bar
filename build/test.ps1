@@ -28,9 +28,12 @@ $x0=[W]::X('TrayNotifyWnd'); $s0=[W]::X('Start')
 Start-Process notepad; Start-Process charmap; Start-Process explorer C:\; Start-Sleep 4; Shot 'mo-them-app'
 $jit=@{}; $sw=[Diagnostics.Stopwatch]::StartNew(); while($sw.ElapsedMilliseconds -lt 5000){ $jit["$([W]::X('Start'))/$([W]::X('TrayNotifyWnd'))"]++; Start-Sleep -Milliseconds 5 }
 "== do on dinh 5 giay"; $jit | Format-Table -AutoSize | Out-String
+$sx=[W]::X('Start')
 [W]::keybd_event(0x5B,0,0,[UIntPtr]::Zero);[W]::keybd_event(0x5B,0,2,[UIntPtr]::Zero); Start-Sleep 3; Shot 'start-menu'
 $core=[W]::Core(0); $core
-$menuOk = $core -match "core Start cloak=0 vis=True $([W]::X('Start')),"; "menu start dung cho: $menuOk"
+$menuOk = $core -match "core Start cloak=0 vis=True $sx,"; "menu start dung cho: $menuOk"
+[W]::keybd_event(0x1B,0,0,[UIntPtr]::Zero);[W]::keybd_event(0x1B,0,2,[UIntPtr]::Zero); Start-Sleep 1
+[W]::keybd_event(0x5B,0,0,[UIntPtr]::Zero);[W]::keybd_event(0x53,0,0,[UIntPtr]::Zero);[W]::keybd_event(0x53,0,2,[UIntPtr]::Zero);[W]::keybd_event(0x5B,0,2,[UIntPtr]::Zero); Start-Sleep 3; Shot 'search'; [W]::Core(0)
 [W]::keybd_event(0x1B,0,0,[UIntPtr]::Zero);[W]::keybd_event(0x1B,0,2,[UIntPtr]::Zero); Start-Sleep 1
 Start-Process $Exe; Start-Sleep 4; Shot 'cua-so'
 $p.Refresh(); $c0=$p.TotalProcessorTime.TotalMilliseconds; Start-Sleep 10; $p.Refresh()
@@ -43,6 +46,7 @@ $j=Get-Content $S -Raw | ConvertFrom-Json; $j.Blur=$true; $j.CenterTray=$false; 
 Stop-Process -Name notepad -Force; $p2=Start-Process $Exe -ArgumentList '--tray' -PassThru; Start-Sleep 3; Shot 'kinh-mo-tray-goc'
 Stop-Process -Name explorer -Force; Start-Sleep 8; Shot 'explorer-khoi-dong-lai'; "song=$(-not $p2.HasExited)"
 $null=(Start-Process $Exe -ArgumentList '--quit' -PassThru).WaitForExit(15000)
+Start-Sleep 1; [W]::keybd_event(0x5B,0,0,[UIntPtr]::Zero);[W]::keybd_event(0x5B,0,2,[UIntPtr]::Zero); Start-Sleep 3; Shot 'start-sau-khi-thoat'; [W]::Core(0)
 $e=$e0; $t=$t0
 if($s0 -le 0 -or $e -ne 0 -or $t -le $x0 -or -not $dead -or -not $menuOk){ throw "FAIL: chay s=$s0 t=$x0, thoat s=$e t=$t" }
 "PASS"
