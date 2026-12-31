@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "0.9.0",
   "date": "2026-12-31",
   "new": [
     "Dồn nút Start, icon ứng dụng và system tray vào giữa taskbar, bật tắt riêng từng cụm",
