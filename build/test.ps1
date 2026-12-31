@@ -11,6 +11,8 @@ public class W{[StructLayout(LayoutKind.Sequential)]public struct R{public int L
 [DllImport("user32.dll")]public static extern void keybd_event(byte k,byte s,uint f,UIntPtr e);
 delegate bool P(IntPtr h,IntPtr l);[DllImport("user32.dll")]static extern bool EnumChildWindows(IntPtr h,P p,IntPtr l);
 public static string Dump(){var o=new StringBuilder();EnumChildWindows(FindWindow("Shell_TrayWnd",null),(h,l)=>{var s=new StringBuilder(99);GetClassName(h,s,99);R r;GetWindowRect(h,out r);if(IsWindowVisible(h))o.AppendLine(s+" x="+r.L+" w="+(r.Rt-r.L));return true;},IntPtr.Zero);return o.ToString();}
+[DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern int GetWindowText(IntPtr h,StringBuilder s,int n);[DllImport("user32.dll")]static extern bool EnumWindows(P p,IntPtr l);[DllImport("dwmapi.dll")]static extern int DwmGetWindowAttribute(IntPtr h,int a,out int v,int s);[DllImport("user32.dll")]public static extern bool SetWindowPos(IntPtr h,IntPtr a,int x,int y,int w,int c,uint f);[DllImport("user32.dll")]static extern uint GetWindowThreadProcessId(IntPtr h,out int p);
+public static string Core(int dx){var o=new StringBuilder();EnumWindows((h,l)=>{var s=new StringBuilder(99);GetClassName(h,s,99);int c;DwmGetWindowAttribute(h,14,out c,4);if(IsWindowVisible(h)&&c==0&&s.ToString()!="Shell_TrayWnd"){var t=new StringBuilder(99);GetWindowText(h,t,99);R r;GetWindowRect(h,out r);int pid;GetWindowThreadProcessId(h,out pid);string pn="";try{pn=System.Diagnostics.Process.GetProcessById(pid).ProcessName;}catch{}string m="";if(dx!=0&&s.ToString()=="Windows.UI.Core.CoreWindow")m=" move="+SetWindowPos(h,IntPtr.Zero,r.L+dx,r.T,0,0,0x15);o.AppendLine("  top "+s+" | "+t+" | "+pn+" | "+r.L+","+r.T+","+r.Rt+","+r.B+m);}return true;},IntPtr.Zero);return o.ToString();}
 public static int X(string c){int x=-9999;EnumChildWindows(FindWindow("Shell_TrayWnd",null),(h,l)=>{var s=new StringBuilder(99);GetClassName(h,s,99);if(s.ToString()==c){R r;GetWindowRect(h,out r);x=r.L;}return true;},IntPtr.Zero);return x;}}
 "@
 New-Item -ItemType Directory -Force dist\test | Out-Null
@@ -26,15 +28,14 @@ Start-Process notepad; Start-Process charmap; Start-Process explorer C:\; Start-
 $jit=@{}; $sw=[Diagnostics.Stopwatch]::StartNew(); while($sw.ElapsedMilliseconds -lt 5000){ $jit["$([W]::X('Start'))/$([W]::X('TrayNotifyWnd'))"]++; Start-Sleep -Milliseconds 5 }
 "== do on dinh 5 giay"; $jit | Format-Table -AutoSize | Out-String
 [W]::keybd_event(0x5B,0,0,[UIntPtr]::Zero);[W]::keybd_event(0x5B,0,2,[UIntPtr]::Zero); Start-Sleep 3; Shot 'start-menu'
-$ae=[Windows.Automation.AutomationElement]::FocusedElement; $q=[Windows.Automation.TreeWalker]::ControlViewWalker
-while($ae){ "focus: $($ae.Current.ClassName) | $($ae.Current.Name) | $($ae.Current.BoundingRectangle)"; $ae=$q.GetParent($ae) }
+[W]::Core(150); Start-Sleep 1; [W]::Core(0); Shot 'start-menu-doi'
 [W]::keybd_event(0x1B,0,0,[UIntPtr]::Zero);[W]::keybd_event(0x1B,0,2,[UIntPtr]::Zero); Start-Sleep 1
 Start-Process $Exe; Start-Sleep 4; Shot 'cua-so'
 $p.Refresh(); $c0=$p.TotalProcessorTime.TotalMilliseconds; Start-Sleep 10; $p.Refresh()
 "CPU: $([math]::Round(($p.TotalProcessorTime.TotalMilliseconds-$c0)/100,2))% cua 1 nhan; RAM rieng: $([math]::Round($p.PrivateMemorySize64/1MB)) MB; alive=$(-not $p.HasExited)"
 Start-Process notepad -WindowStyle Maximized; Start-Sleep 3; Shot 'phong-to'
 $null=(Start-Process $Exe -ArgumentList '--quit' -PassThru).WaitForExit(15000); Start-Sleep 2; Shot 'thoat'
-"exit=$($p.HasExited)"; Get-Content $S
+"exit=$($p.HasExited)"; Get-Content $S; Get-Content "$env:APPDATA\M Bar\log.txt" -Encoding UTF8
 $e=[W]::X('Start'); $t=[W]::X('TrayNotifyWnd')
 if($s0 -le 0 -or $e -ne 0 -or $t -le $x0 -or -not $p.HasExited){ throw "FAIL: chay s=$s0 t=$x0, thoat s=$e t=$t" }
 "PASS"

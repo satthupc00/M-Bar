@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Threading;
-using System.Windows.Automation;
+using Accessibility;
 using System.Windows.Threading;
 using static MBar.Native;
 
@@ -104,7 +104,7 @@ namespace MBar
         static void Guard(Action a)
         {
             try { a(); }
-            catch (Exception e) { Debug.WriteLine(e); }   // explorer có thể đóng bất cứ lúc nào
+            catch (Exception e) { Log.Write(e.ToString()); }   // explorer có thể đóng bất cứ lúc nào
         }
 
         void Burst() => _burstUntil = _clock.ElapsedMilliseconds + BurstMs;
@@ -226,29 +226,46 @@ namespace MBar
 
         // ---------- đo cụm icon ----------
 
-        static readonly Condition Buttons = new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Button);
-
         static void Measure(Bar b)
         {
-            if (b.List == IntPtr.Zero) return;
-            var req = new CacheRequest { AutomationElementMode = AutomationElementMode.None };
-            req.Add(AutomationElement.BoundingRectangleProperty);
-            AutomationElementCollection all;
-            if (!GetWindowRect(b.List, out var before)) return;
-            using (req.Activate())
-                all = AutomationElement.FromHandle(b.List).FindAll(TreeScope.Descendants, Buttons);
+            if (b.List == IntPtr.Zero || !GetWindowRect(b.List, out var before)) return;
+            var guid = typeof(IAccessible).GUID;
+            if (AccessibleObjectFromWindow(b.List, 0xFFFFFFFC, ref guid, out var root) != 0 || root == null) return;
+            double l = double.MaxValue, r = double.MinValue;
+            Collect(root, 0, ref l, ref r);
             if (!GetWindowRect(b.List, out var after) || after.Left != before.Left) return;  // vừa bị dời, đo lại sau
 
-            double l = double.MaxValue, r = double.MinValue;
-            foreach (AutomationElement e in all)
-            {
-                var q = e.Cached.BoundingRectangle;
-                if (q.IsEmpty || q.Width < 1 || double.IsInfinity(q.Width)) continue;
-                l = Math.Min(l, q.Left); r = Math.Max(r, q.Right);
-            }
             if (r > l) { b.ContentLeft = l - before.Left; b.ContentWidth = r - l; }
             else { b.ContentLeft = 0; b.ContentWidth = 0; }
+            if (!b.Measured) Log.Write($"đo: x={b.ContentLeft} w={b.ContentWidth}");
             b.Measured = true;
+        }
+
+        /// <summary>Tìm mép trái và mép phải của các nút trong danh sách icon.</summary>
+        static void Collect(IAccessible node, int depth, ref double l, ref double r)
+        {
+            int n = node.accChildCount;
+            if (n <= 0 || depth > 3) return;
+            var kids = new object[n];
+            if (AccessibleChildren(node, 0, n, kids, out n) < 0) return;
+            for (int i = 0; i < n; i++)
+            {
+                try
+                {
+                    var child = kids[i] as IAccessible;
+                    var owner = child ?? node;
+                    object id = child != null ? 0 : kids[i];
+                    int role = owner.get_accRole(id) is int v ? v : 0;
+                    if (role == 43 || role == 56 || role == 57 || role == 62)   // các loại nút
+                    {
+                        if (owner.get_accState(id) is int st && (st & 0x8000) != 0) continue;   // đang ẩn
+                        owner.accLocation(out int x, out int y, out int w, out int h, id);
+                        if (w > 0 && h > 0) { l = Math.Min(l, x); r = Math.Max(r, x + w); }
+                    }
+                    else if (child != null) Collect(child, depth + 1, ref l, ref r);
+                }
+                catch (System.Runtime.InteropServices.COMException) { }   // nút vừa biến mất
+            }
         }
 
         // ---------- dời vị trí ----------
