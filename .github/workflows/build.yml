@@ -21,7 +21,7 @@ jobs:
           dotnet build src/MBar.csproj -c Release -o out -p:Version=$v
           if ($LASTEXITCODE) { exit 1 }
           if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) { choco install innosetup -y --no-progress }
-          iscc "/DVer=$v" build/installer.iss
+          iscc "/DMBarVersion=$v" build/installer.iss
           if ($LASTEXITCODE) { exit 1 }
       - name: Test
         timeout-minutes: 4

@@ -1,10 +1,10 @@
-#ifndef Ver
-  #define Ver "1.0.0"
+#ifndef MBarVersion
+  #define MBarVersion "1.0.0"
 #endif
 [Setup]
 AppId={{6F0C4B7E-3B0B-4C39-9D52-6D1B7A51C0E4}
 AppName=M Bar
-AppVersion={#Ver}
+AppVersion={#MBarVersion}
 AppPublisher=Mondiro
 DefaultDirName={localappdata}\Programs\M Bar
 PrivilegesRequired=lowest
@@ -13,7 +13,7 @@ DisableProgramGroupPage=yes
 DisableReadyPage=yes
 MinVersion=10.0.18362
 OutputDir=..\dist
-OutputBaseFilename=M-Bar-Setup-{#Ver}
+OutputBaseFilename=M-Bar-Setup-{#MBarVersion}
 SetupIconFile=icon.ico
 UninstallDisplayIcon={app}\MBar.exe
 Compression=lzma2
