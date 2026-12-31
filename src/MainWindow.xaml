@@ -74,6 +74,7 @@
           <CheckBox x:Name="Auto" Margin="0,0,28,0" Content="Khởi động cùng Windows"/>
           <CheckBox x:Name="All" Content="Áp dụng cho mọi màn hình"/>
           <Button x:Name="Toggle" DockPanel.Dock="Right" VerticalAlignment="Center" Click="Toggle_Click"/>
+          <Button x:Name="Check" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="0,0,8,0" Content="Kiểm tra lỗi" ToolTip="Ghi lại hoạt động của taskbar trong 10 giây rồi xuất báo cáo" Click="Check_Click"/>
         </DockPanel>
       </Border>
 

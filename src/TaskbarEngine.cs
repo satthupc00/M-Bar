@@ -188,6 +188,7 @@ namespace MBar
         void OnWinEvent(IntPtr hook, uint ev, IntPtr h, int idObject, int idChild, uint thread, uint time)
         {
             if (_stopped || idObject != 0) return;
+            if (ev != 0x800B || _watched.Contains(h)) Diagnostics.Current?.Count($"sự kiện {ev:X4}");
             if (ev == 0x800B)
             {
                 if (_watched.Contains(h)) { Burst(); Guard(PlaceAll); }
@@ -407,6 +408,8 @@ namespace MBar
         {
             if (now.Left == screenX) return false;
             GetWindowRect(GetParent(h), out var pr);
+            var diag = Diagnostics.Current;
+            if (diag != null) { var c = ClassName(h); diag.Count("dời " + c); diag.Note($"dời {c}: {now.Left} -> {screenX}"); }
             SetWindowPos(h, IntPtr.Zero, screenX - parentLeft, now.Top - pr.Top, 0, 0,
                 SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOSENDCHANGING | SWP_NOCOPYBITS | SWP_ASYNC | (raise ? 0 : SWP_NOZORDER));
             return true;
@@ -419,6 +422,12 @@ namespace MBar
             var key = bar.Width + "x" + bar.Height + " r" + radius + " " + string.Join(" ", parts.Select(q => q.Left + "-" + q.Right));
             // Windows có thể tự bỏ hình cắt (đổi theme, đổi độ phân giải), khi đó áp lại
             if (key == b.Shape && GetWindowRgnBox(b.Hwnd, out _) != 0) return;
+            var diag = Diagnostics.Current;
+            if (diag != null)
+            {
+                diag.Count(key == b.Shape ? "Windows tự bỏ hình cắt" : "hình cắt đổi");
+                diag.Note(key == b.Shape ? "Windows tự bỏ hình cắt" : $"hình cắt: {b.Shape ?? "chưa có"} -> {key}");
+            }
             var all = CreateRectRgn(0, 0, 0, 0);
             foreach (var q in parts)
             {
@@ -449,6 +458,7 @@ namespace MBar
         void RefreshBackground(Bar b)
         {
             SendMessageTimeout(b.Hwnd, WM_DWMCOMPOSITIONCHANGED, (IntPtr)1, IntPtr.Zero, 2, 300, out _);
+            Diagnostics.Current?.Count("báo taskbar vẽ lại nền");
             Paint(b);
         }
 
@@ -472,6 +482,7 @@ namespace MBar
                 if (IsZoomed(h) && IsWindowVisible(h) && !IsIconic(h) && !IsCloaked(h)) set.Add(MonitorFromWindow(h, 2));
                 return true;
             }, IntPtr.Zero);
+            if (!set.SetEquals(_maximized)) Diagnostics.Current?.Note($"số màn hình có cửa sổ phóng to: {_maximized.Count} -> {set.Count}");
             _maximized = set;
         }
 

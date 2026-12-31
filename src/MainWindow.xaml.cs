@@ -135,6 +135,27 @@ namespace MBar
             Draw(false);
         }
 
+        async void Check_Click(object o, RoutedEventArgs e)
+        {
+            Check.IsEnabled = false;
+            try
+            {
+                Status.Text = "Đang ghi. Bạn kéo thử một cửa sổ bất kỳ qua lại trong 10 giây.";
+                var text = await Diagnostics.Record(S, 10, n => Check.Content = "Đang ghi " + n);
+                bool copied = true;
+                try { Clipboard.SetDataObject(text, true); } catch (System.Runtime.InteropServices.ExternalException) { copied = false; }
+                Status.Text = copied ? "Đã copy báo cáo. Dán (Ctrl+V) vào khung chat để gửi." : "Đã lưu báo cáo, copy từ cửa sổ Notepad vừa mở.";
+                Process.Start("notepad.exe", "\"" + Diagnostics.FilePath + "\"");
+            }
+            catch (Exception x)
+            {
+                Log.Write(x.ToString());
+                Status.Text = "Không ghi được báo cáo. Bấm Kiểm tra lỗi để thử lại.";
+            }
+            Check.Content = "Kiểm tra lỗi";
+            Check.IsEnabled = true;
+        }
+
         void Toggle_Click(object o, RoutedEventArgs e)
         {
             S.Enabled = !S.Enabled;

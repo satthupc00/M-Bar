@@ -10,7 +10,7 @@ namespace MBar
     {
         const string Id = "Mondiro.MBar";
         Mutex _mutex;
-        EventWaitHandle _show, _quit;
+        EventWaitHandle _show, _quit, _check;
         TaskbarEngine _engine;
         Forms.NotifyIcon _tray;
         Forms.ToolStripMenuItem _toggle;
@@ -25,6 +25,7 @@ namespace MBar
             bool quitArg = e.Args.Contains("--quit");
             _show = new EventWaitHandle(false, EventResetMode.AutoReset, Id + ".show");
             _quit = new EventWaitHandle(false, EventResetMode.AutoReset, Id + ".quit");
+            _check = new EventWaitHandle(false, EventResetMode.AutoReset, Id + ".check");
             _mutex = new Mutex(true, Id, out bool first);
             if (!first)
             {
@@ -33,6 +34,7 @@ namespace MBar
                     _quit.Set();
                     try { if (_mutex.WaitOne(8000)) _mutex.ReleaseMutex(); } catch (AbandonedMutexException) { }
                 }
+                else if (e.Args.Contains("--check")) _check.Set();
                 else _show.Set();
                 Shutdown();
                 return;
@@ -46,6 +48,7 @@ namespace MBar
             BuildTray();
             Listen(_show, ShowWindow);
             Listen(_quit, Quit);
+            Listen(_check, async () => { try { await Diagnostics.Record(Settings, 10, null); } catch (Exception x) { Log.Write(x.ToString()); } });
             SessionEnding += (o, a) => Settings.Save();
             if (!e.Args.Contains("--tray")) ShowWindow();
         }
