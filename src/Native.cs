@@ -47,6 +47,13 @@ namespace MBar
 
         [DllImport("user32.dll")] public static extern bool RedrawWindow(IntPtr h, IntPtr rect, IntPtr rgn, uint flags);
 
+        [DllImport("user32.dll")] public static extern int SetWindowRgn(IntPtr h, IntPtr rgn, bool redraw);
+        [DllImport("user32.dll")] public static extern int GetWindowRgnBox(IntPtr h, out RECT r);
+        [DllImport("gdi32.dll")] public static extern IntPtr CreateRectRgn(int l, int t, int r, int b);
+        [DllImport("gdi32.dll")] public static extern IntPtr CreateRoundRectRgn(int l, int t, int r, int b, int w, int h);
+        [DllImport("gdi32.dll")] public static extern int CombineRgn(IntPtr dst, IntPtr a, IntPtr b, int mode);
+        [DllImport("gdi32.dll")] public static extern bool DeleteObject(IntPtr o);
+
         public const uint SWP_NOCOPYBITS = 0x100;
         public const uint SWP_NOSIZE = 1, SWP_NOMOVE = 2, SWP_NOZORDER = 4, SWP_NOACTIVATE = 0x10, SWP_NOSENDCHANGING = 0x400, SWP_ASYNC = 0x4000;
         public const uint WM_DWMCOMPOSITIONCHANGED = 0x031E;

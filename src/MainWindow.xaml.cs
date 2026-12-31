@@ -38,11 +38,12 @@ namespace MBar
             PvClock.Text = DateTime.Now.ToString("h:mm tt\nM/d/yyyy", System.Globalization.CultureInfo.InvariantCulture);
 
             Bind(CStart, v => S.CenterStart = v); Bind(CApps, v => S.CenterApps = v); Bind(CTray, v => S.CenterTray = v);
-            Bind(Solid, v => S.SolidWhenMaximized = v); Bind(All, v => S.AllMonitors = v);
+            Bind(Solid, v => S.SolidWhenMaximized = v); Bind(Trim, v => S.TrimSides = v); Bind(All, v => S.AllMonitors = v);
             Auto.Click += (o, e) => { try { Settings.AutoStart = Auto.IsChecked == true; } catch { Auto.IsChecked = Settings.AutoStart; } };
             Gap.ValueChanged += (o, e) => Edit(() => S.Gap = (int)Gap.Value);
             Off.ValueChanged += (o, e) => Edit(() => S.Offset = (int)Off.Value);
             Op.ValueChanged += (o, e) => Edit(() => S.Transparency = (int)Op.Value);
+            Rad.ValueChanged += (o, e) => Edit(() => S.Corner = (int)Rad.Value);
             Off.MouseDoubleClick += (o, e) => Off.Value = 0;
             KClear.Checked += (o, e) => Edit(() => S.Blur = false);
             KBlur.Checked += (o, e) => Edit(() => S.Blur = true);
@@ -70,6 +71,7 @@ namespace MBar
             CStart.IsChecked = S.CenterStart; CApps.IsChecked = S.CenterApps; CTray.IsChecked = S.CenterTray;
             Solid.IsChecked = S.SolidWhenMaximized; All.IsChecked = S.AllMonitors; Auto.IsChecked = Settings.AutoStart;
             Gap.Value = S.Gap; Off.Value = S.Offset; Op.Value = S.Transparency;
+            Trim.IsChecked = S.TrimSides; Rad.Value = S.Corner;
             KClear.IsChecked = !S.Blur; KBlur.IsChecked = S.Blur;
             foreach (RadioButton r in Colors.Children) r.IsChecked = string.Equals((string)r.Tag, S.Color, StringComparison.OrdinalIgnoreCase);
             _syncing = false;
@@ -80,17 +82,28 @@ namespace MBar
         {
             GapV.Text = S.Gap + " px";
             OffV.Text = S.Offset == 0 ? "Chính giữa" : (S.Offset < 0 ? "Trái " : "Phải ") + Math.Abs(S.Offset) + "%";
+            RadV.Text = S.Corner + " px";
+            Rad.IsEnabled = S.TrimSides; Rad.Opacity = S.TrimSides ? 1 : .4;
             OpV.Text = S.Transparency + "%";
             Status.Text = S.Enabled ? "Đang chạy" : "Đang dùng taskbar gốc";
             Toggle.Content = S.Enabled ? "Trả về taskbar gốc" : "Bật lại M Bar";
 
-            var s = S.Enabled ? S : new Settings { CenterStart = false, CenterApps = false, CenterTray = false, Transparency = 0 };
+            var s = S.Enabled ? S : new Settings { CenterStart = false, CenterApps = false, CenterTray = false, Transparency = 0, TrimSides = false };
             PvApps.UpdateLayout(); PvTray.UpdateLayout();
             double w = Pv.ActualWidth;
             if (w > 0)
             {
                 var p = BarLayout.Compute(w, PvStart.ActualWidth, PvApps.ActualWidth, PvTray.ActualWidth, s, 1);
                 Slide(PvStart, p.Start, animate); Slide(PvApps, p.Apps, animate); Slide(PvTray, p.Tray, animate);
+                Geometry clip = null;
+                if (s.TrimSides)
+                {
+                    var g = new GeometryGroup { FillRule = FillRule.Nonzero };
+                    foreach (var q in p.Segments(w, PvStart.ActualWidth, PvApps.ActualWidth, PvTray.ActualWidth, s, 1))
+                        g.Children.Add(new RectangleGeometry(new Rect(q.Left, 0, q.Right - q.Left, 44 + s.Corner), s.Corner, s.Corner));
+                    clip = g;
+                }
+                PvBack.Clip = clip;
             }
 
             bool solid = s.SolidWhenMaximized && MaxWin.Visibility == Visibility.Visible;

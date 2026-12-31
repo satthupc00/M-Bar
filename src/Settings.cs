@@ -17,6 +17,8 @@ namespace MBar
         public int Transparency { get; set; } = 70;
         public string Color { get; set; } = "#101114";
         public bool SolidWhenMaximized { get; set; } = true;
+        public bool TrimSides { get; set; } = true;
+        public int Corner { get; set; } = 10;
         public bool AllMonitors { get; set; } = true;
 
         static string FilePath => Path.Combine(
@@ -36,6 +38,7 @@ namespace MBar
                     {
                         s.Gap = Clamp(s.Gap, 0, 120);
                         s.Offset = Clamp(s.Offset, -100, 100);
+                        s.Corner = Clamp(s.Corner, 0, 20);
                         s.Transparency = Clamp(s.Transparency, 0, 100);
                         System.Windows.Media.ColorConverter.ConvertFromString(s.Color);
                         return s;

@@ -22,6 +22,7 @@ namespace MBar
             public List<IntPtr> StartGroup = new List<IntPtr>(), TrayGroup = new List<IntPtr>();
             public double ContentLeft, ContentWidth;   // vùng có icon, tính trong cửa sổ danh sách
             public bool Measured, Colored, Moved;
+            public string Shape;   // hình cắt đang áp dụng, null = nguyên thanh
         }
 
         const int BurstMs = 900;
@@ -228,7 +229,7 @@ namespace MBar
                 bool use = _s.Enabled && (n.Primary || _s.AllMonitors);
                 if (old != null)
                 {
-                    n.Colored = old.Colored; n.Moved = old.Moved;
+                    n.Colored = old.Colored; n.Moved = old.Moved; n.Shape = old.Shape;
                     n.ContentLeft = old.ContentLeft; n.ContentWidth = old.ContentWidth;
                     n.Measured = old.Measured && old.List == n.List;
                     if (shellOpen)
@@ -243,7 +244,7 @@ namespace MBar
                         n.TrayGroup = Reorder(n.TrayGroup, old.TrayGroup);
                     }
                 }
-                if (!use) { if (n.Colored || n.Moved) Guard(() => Restore(n)); }
+                if (!use) { if (n.Colored || n.Moved || n.Shape != null) Guard(() => Restore(n)); }
                 keep.Add(n);
             }
             bool changed = keep.Count != _bars.Count || keep.Any(n => _bars.All(o => o.Hwnd != n.Hwnd));
@@ -352,8 +353,11 @@ namespace MBar
         void Place(Bar b)
         {
             if (!b.Measured || !GetWindowRect(b.Hwnd, out var bar)) return;
-            if (bar.Height > bar.Width) return;   // taskbar dọc: chỉ đổi nền
-            var p = BarLayout.Compute(bar.Width, WidthOf(b.StartGroup), b.ContentWidth, WidthOf(b.TrayGroup), _s, GetDpiForWindow(b.Hwnd) / 96.0);
+            if (bar.Height > bar.Width) { ClearShape(b); return; }   // taskbar dọc: chỉ đổi nền
+            double start = WidthOf(b.StartGroup), tray = WidthOf(b.TrayGroup), scale = GetDpiForWindow(b.Hwnd) / 96.0;
+            var p = BarLayout.Compute(bar.Width, start, b.ContentWidth, tray, _s, scale);
+            if (_s.TrimSides) Shape(b, bar, p.Segments(bar.Width, start, b.ContentWidth, tray, _s, scale), (int)Math.Round(_s.Corner * scale));
+            else ClearShape(b);
             bool moved = Pack(b.StartGroup, bar.Left, p.Start, true);
             moved |= Pack(b.TrayGroup, bar.Left, p.Tray, true);
             moved |= MoveList(b, bar.Left + (int)Math.Round(p.Apps - b.ContentLeft), !_s.CenterApps);
@@ -395,6 +399,34 @@ namespace MBar
             return true;
         }
 
+        // ---------- cắt bỏ nền thừa hai bên ----------
+
+        static void Shape(Bar b, RECT bar, List<(double Left, double Right)> parts, int radius)
+        {
+            var key = bar.Width + "x" + bar.Height + " r" + radius + " " + string.Join(" ", parts.Select(q => q.Left + "-" + q.Right));
+            // Windows có thể tự bỏ hình cắt (đổi theme, đổi độ phân giải), khi đó áp lại
+            if (key == b.Shape && GetWindowRgnBox(b.Hwnd, out _) != 0) return;
+            var all = CreateRectRgn(0, 0, 0, 0);
+            foreach (var q in parts)
+            {
+                // chỉ bo 2 góc trên: kéo hình xuống quá đáy thanh để 2 góc dưới nằm ngoài
+                var r = radius > 0
+                    ? CreateRoundRectRgn((int)q.Left, 0, (int)q.Right + 1, bar.Height + radius + 1, radius * 2, radius * 2)
+                    : CreateRectRgn((int)q.Left, 0, (int)q.Right, bar.Height);
+                CombineRgn(all, all, r, 2);
+                DeleteObject(r);
+            }
+            if (SetWindowRgn(b.Hwnd, all, true) != 0) b.Shape = key;   // từ đây Windows giữ vùng này
+            else DeleteObject(all);
+        }
+
+        static void ClearShape(Bar b)
+        {
+            if (b.Shape == null) return;
+            SetWindowRgn(b.Hwnd, IntPtr.Zero, true);
+            b.Shape = null;
+        }
+
         // ---------- nền ----------
 
         void Paint(Bar b)
@@ -422,6 +454,7 @@ namespace MBar
 
         static void Restore(Bar b)
         {
+            ClearShape(b);
             if (b.Moved && GetWindowRect(b.Hwnd, out var bar) && bar.Width > bar.Height)
             {
                 Pack(b.StartGroup, bar.Left, 0, false);
