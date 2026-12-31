@@ -1,11 +1,7 @@
 {
-  "version": "1.2.0",
+  "version": "1.3.0",
   "date": "2026-12-31",
-  "new": [
-    "Bảng Start mở ở giữa màn hình, tắt tuỳ chọn này thì bảng mở ngay trên nút Start"
-  ],
-  "improved": [
-    "Canh vị trí bảng Start theo đúng bề ngang thật, kể cả khi bạn kéo bảng to nhỏ"
-  ],
+  "new": ["Nút Kiểm tra lỗi: ghi lại hoạt động của taskbar trong 10 giây rồi copy sẵn báo cáo để gửi"],
+  "improved": [],
   "fixed": []
 }
