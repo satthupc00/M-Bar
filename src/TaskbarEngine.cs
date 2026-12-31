@@ -401,7 +401,7 @@ namespace MBar
 
         // ---------- cắt bỏ nền thừa hai bên ----------
 
-        static void Shape(Bar b, RECT bar, List<(double Left, double Right)> parts, int radius)
+        void Shape(Bar b, RECT bar, List<(double Left, double Right)> parts, int radius)
         {
             var key = bar.Width + "x" + bar.Height + " r" + radius + " " + string.Join(" ", parts.Select(q => q.Left + "-" + q.Right));
             // Windows có thể tự bỏ hình cắt (đổi theme, đổi độ phân giải), khi đó áp lại
@@ -416,8 +416,11 @@ namespace MBar
                 CombineRgn(all, all, r, 2);
                 DeleteObject(r);
             }
-            if (SetWindowRgn(b.Hwnd, all, true) != 0) b.Shape = key;   // từ đây Windows giữ vùng này
-            else DeleteObject(all);
+            if (SetWindowRgn(b.Hwnd, all, true) == 0) { DeleteObject(all); return; }
+            b.Shape = key;   // từ đây Windows giữ vùng này
+            // Windows chỉ cập nhật nền theo hình mới khi kiểu nền đổi, nên tắt rồi bật lại ngay
+            SetAccent(b.Hwnd, 0, 0);
+            Paint(b);
         }
 
         static void ClearShape(Bar b)
