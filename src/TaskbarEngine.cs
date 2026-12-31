@@ -64,11 +64,63 @@ namespace MBar
                 Hook(0x000B, 0x000B);   // kéo / đổi cỡ xong
                 Hook(0x0016, 0x0017);   // thu nhỏ / mở lại
                 Hook(0x8000, 0x8003);   // tạo / đóng / hiện / ẩn
+                Hook(0x8017, 0x8018);   // bảng Start / Search hiện ra, ẩn đi
                 Hook(0x800C, 0x800C);   // đổi tên (nút có chữ sẽ đổi bề ngang)
                 Burst();
                 _timer.Start();
             }));
         }
+
+        // ---------- bảng Start và Search bung theo nút Start ----------
+
+        class Flyout { public bool Start; public int Natural, Set = int.MinValue; }
+        readonly Dictionary<IntPtr, Flyout> _flyouts = new Dictionary<IntPtr, Flyout>();
+        readonly HashSet<IntPtr> _otherCore = new HashSet<IntPtr>();
+
+        void FindFlyouts()
+        {
+            foreach (var h in _flyouts.Keys.Where(h => !IsWindow(h)).ToList()) _flyouts.Remove(h);
+            _otherCore.RemoveWhere(h => !IsWindow(h));
+            foreach (var h in Children(IntPtr.Zero, "Windows.UI.Core.CoreWindow"))
+            {
+                if (_flyouts.ContainsKey(h) || _otherCore.Contains(h)) continue;
+                GetWindowThreadProcessId(h, out uint pid);
+                string name;
+                try { using (var p = Process.GetProcessById((int)pid)) name = p.ProcessName; } catch { continue; }
+                if (name == "StartMenuExperienceHost") _flyouts[h] = new Flyout { Start = true };
+                else if (name == "SearchApp" || name == "SearchUI") _flyouts[h] = new Flyout();
+                else _otherCore.Add(h);
+            }
+        }
+
+        void PlaceFlyouts()
+        {
+            foreach (var kv in _flyouts)
+            {
+                if (!GetWindowRect(kv.Key, out var r)) continue;
+                var mon = MonitorFromWindow(kv.Key, 2);
+                var b = _bars.FirstOrDefault(x => MonitorFromWindow(x.Hwnd, 2) == mon);
+                if (b == null || b.StartGroup.Count == 0 || !b.Measured) continue;
+                if (!GetWindowRect(b.Hwnd, out var bar) || bar.Height > bar.Width) continue;
+                var f = kv.Value;
+                if (r.Left != f.Set) f.Natural = f.Start ? bar.Left : r.Left;
+                // chừa đủ chỗ để bảng không tràn ra ngoài mép phải
+                int room = bar.Width - (int)(660 * GetDpiForWindow(b.Hwnd) / 96.0);
+                int want = f.Natural + Math.Max(0, Math.Min(Left(b.StartGroup[0]) - bar.Left, room));
+                if (r.Left != want) SlideWindow(kv.Key, want, r.Top);
+                f.Set = want;
+            }
+        }
+
+        void RestoreFlyouts()
+        {
+            foreach (var kv in _flyouts)
+                if (GetWindowRect(kv.Key, out var r) && r.Left == kv.Value.Set) SlideWindow(kv.Key, kv.Value.Natural, r.Top);
+            _flyouts.Clear();
+        }
+
+        static void SlideWindow(IntPtr h, int x, int y) =>
+            SetWindowPos(h, IntPtr.Zero, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNC);
 
         void Hook(uint a, uint b) => _globalHooks.Add(SetWinEventHook(a, b, IntPtr.Zero, _proc, 0, 0, 0));
 
@@ -81,6 +133,7 @@ namespace MBar
                 bool rescan = copy.AllMonitors != _s.AllMonitors || copy.Enabled != _s.Enabled;
                 _s = copy;
                 if (rescan) Scan();
+                if (!_s.Enabled) Guard(RestoreFlyouts);
                 Burst();
                 Tick();
             })));
@@ -97,6 +150,7 @@ namespace MBar
                 foreach (var h in _globalHooks) UnhookWinEvent(h);
                 if (_explorerHook != IntPtr.Zero) UnhookWinEvent(_explorerHook);
                 foreach (var b in _bars) Guard(() => Restore(b));
+                Guard(RestoreFlyouts);
             }), TimeSpan.FromSeconds(3));
             _d.BeginInvokeShutdown(DispatcherPriority.Normal);
         }
@@ -130,6 +184,7 @@ namespace MBar
 
             if (now - _lastScan > 1000 || _bars.Any(b => !IsWindow(b.Hwnd))) Scan();
             if (!_s.Enabled) return;
+            if (_lastScan >= now) Guard(FindFlyouts);
             if (now - _lastMeasure > (burst ? 90 : 2000))
             {
                 _lastMeasure = now;
@@ -144,6 +199,7 @@ namespace MBar
         {
             if (!_s.Enabled) return;
             foreach (var b in _bars) Guard(() => Place(b));
+            Guard(PlaceFlyouts);
         }
 
         // ---------- tìm taskbar ----------
@@ -290,38 +346,45 @@ namespace MBar
             if (!b.Measured || !GetWindowRect(b.Hwnd, out var bar)) return;
             if (bar.Height > bar.Width) return;   // taskbar dọc: chỉ đổi nền
             var p = BarLayout.Compute(bar.Width, WidthOf(b.StartGroup), b.ContentWidth, WidthOf(b.TrayGroup), _s, GetDpiForWindow(b.Hwnd) / 96.0);
-            Pack(b.StartGroup, bar.Left, p.Start, true);
-            Pack(b.TrayGroup, bar.Left, p.Tray, true);
-            MoveList(b, bar.Left + (int)Math.Round(p.Apps - b.ContentLeft), !_s.CenterApps);
+            bool moved = Pack(b.StartGroup, bar.Left, p.Start, true);
+            moved |= Pack(b.TrayGroup, bar.Left, p.Tray, true);
+            moved |= MoveList(b, bar.Left + (int)Math.Round(p.Apps - b.ContentLeft), !_s.CenterApps);
+            if (moved) Repaint(b);
             b.Moved = true;
         }
 
-        static void Pack(List<IntPtr> group, int barLeft, double x, bool raise)
+        /// <summary>Vẽ lại toàn thanh để không còn vệt của vị trí cũ.</summary>
+        static void Repaint(Bar b) => RedrawWindow(b.Hwnd, IntPtr.Zero, IntPtr.Zero, 0x1 | 0x4 | 0x80);
+
+        static bool Pack(List<IntPtr> group, int barLeft, double x, bool raise)
         {
+            bool moved = false;
             foreach (var h in group)
             {
                 if (!GetWindowRect(h, out var r)) continue;
-                MoveChild(h, r, barLeft, barLeft + (int)Math.Round(x), raise);
+                moved |= MoveChild(h, r, barLeft, barLeft + (int)Math.Round(x), raise);
                 x += r.Width;
             }
+            return moved;
         }
 
-        static void MoveList(Bar b, int screenX, bool natural)
+        static bool MoveList(Bar b, int screenX, bool natural)
         {
-            if (b.List == IntPtr.Zero || !GetWindowRect(b.List, out var r)) return;
+            if (b.List == IntPtr.Zero || !GetWindowRect(b.List, out var r)) return false;
             var parent = GetParent(b.List);
-            if (!GetWindowRect(parent, out var pr)) return;
-            MoveChild(b.List, r, pr.Left, natural ? pr.Left : screenX, false);
+            if (!GetWindowRect(parent, out var pr)) return false;
+            return MoveChild(b.List, r, pr.Left, natural ? pr.Left : screenX, false);
         }
 
         [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr GetParent(IntPtr h);
 
-        static void MoveChild(IntPtr h, RECT now, int parentLeft, int screenX, bool raise)
+        static bool MoveChild(IntPtr h, RECT now, int parentLeft, int screenX, bool raise)
         {
-            if (now.Left == screenX) return;
+            if (now.Left == screenX) return false;
             GetWindowRect(GetParent(h), out var pr);
             SetWindowPos(h, IntPtr.Zero, screenX - parentLeft, now.Top - pr.Top, 0, 0,
-                SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOSENDCHANGING | SWP_ASYNC | (raise ? 0 : SWP_NOZORDER));
+                SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOSENDCHANGING | SWP_NOCOPYBITS | SWP_ASYNC | (raise ? 0 : SWP_NOZORDER));
+            return true;
         }
 
         // ---------- nền ----------
@@ -356,6 +419,7 @@ namespace MBar
                 Pack(b.StartGroup, bar.Left, 0, false);
                 Pack(b.TrayGroup, bar.Left, bar.Width - WidthOf(b.TrayGroup), false);
                 MoveList(b, 0, true);
+                Repaint(b);
             }
             if (b.Colored) PostMessage(b.Hwnd, WM_DWMCOMPOSITIONCHANGED, (IntPtr)1, IntPtr.Zero);
             b.Moved = b.Colored = false;

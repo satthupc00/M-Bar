@@ -29,7 +29,8 @@ Start-Process notepad; Start-Process charmap; Start-Process explorer C:\; Start-
 $jit=@{}; $sw=[Diagnostics.Stopwatch]::StartNew(); while($sw.ElapsedMilliseconds -lt 5000){ $jit["$([W]::X('Start'))/$([W]::X('TrayNotifyWnd'))"]++; Start-Sleep -Milliseconds 5 }
 "== do on dinh 5 giay"; $jit | Format-Table -AutoSize | Out-String
 [W]::keybd_event(0x5B,0,0,[UIntPtr]::Zero);[W]::keybd_event(0x5B,0,2,[UIntPtr]::Zero); Start-Sleep 3; Shot 'start-menu'
-[W]::Core(150); Start-Sleep 1; [W]::Core(0); Shot 'start-menu-doi'
+$core=[W]::Core(0); $core
+$menuOk = $core -match "core Start cloak=0 vis=True $([W]::X('Start')),"; "menu start dung cho: $menuOk"
 [W]::keybd_event(0x1B,0,0,[UIntPtr]::Zero);[W]::keybd_event(0x1B,0,2,[UIntPtr]::Zero); Start-Sleep 1
 Start-Process $Exe; Start-Sleep 4; Shot 'cua-so'
 $p.Refresh(); $c0=$p.TotalProcessorTime.TotalMilliseconds; Start-Sleep 10; $p.Refresh()
@@ -43,5 +44,5 @@ Stop-Process -Name notepad -Force; $p2=Start-Process $Exe -ArgumentList '--tray'
 Stop-Process -Name explorer -Force; Start-Sleep 8; Shot 'explorer-khoi-dong-lai'; "song=$(-not $p2.HasExited)"
 $null=(Start-Process $Exe -ArgumentList '--quit' -PassThru).WaitForExit(15000)
 $e=$e0; $t=$t0
-if($s0 -le 0 -or $e -ne 0 -or $t -le $x0 -or -not $dead){ throw "FAIL: chay s=$s0 t=$x0, thoat s=$e t=$t" }
+if($s0 -le 0 -or $e -ne 0 -or $t -le $x0 -or -not $dead -or -not $menuOk){ throw "FAIL: chay s=$s0 t=$x0, thoat s=$e t=$t" }
 "PASS"
