@@ -49,7 +49,7 @@ $rg1=[W]::Rgn(); $e0=[W]::X('Start'); $t0=[W]::X('TrayNotifyWnd'); $dead=$p.HasE
 $j=Get-Content $S -Raw | ConvertFrom-Json; $j.Blur=$true; $j.CenterTray=$false; $j.MenuCenter=$false; $j.Color='#1C3A6E'; $j | ConvertTo-Json | Set-Content $S
 Stop-Process -Name notepad -Force; $p2=Start-Process $Exe -ArgumentList '--tray' -PassThru; Start-Sleep 3; Shot 'kinh-mo-tray-goc'
 [W]::keybd_event(0x5B,0,0,[UIntPtr]::Zero);[W]::keybd_event(0x5B,0,2,[UIntPtr]::Zero); Start-Sleep 3; Shot 'start-theo-nut'
-$core=[W]::Core(0); $mx=if($core -match 'core Start cloak=0 vis=True (-?\d+),'){[int]$matches[1]}; if($mx -ne 174){$menuOk=$false}; "menu start x=$mx, theo nut 174"
+$core=[W]::Core(0); $mx=if($core -match 'core Start cloak=0 vis=True (-?\d+),'){[int]$matches[1]}; $bx=[int]([W]::Rgn().Split('-')[0])+8; if($mx -ne $bx){$menuOk=$false}; "menu start x=$mx, theo nut $bx"
 [W]::keybd_event(0x1B,0,0,[UIntPtr]::Zero);[W]::keybd_event(0x1B,0,2,[UIntPtr]::Zero); Start-Sleep 1
 Stop-Process -Name explorer -Force; Start-Sleep 8; Shot 'explorer-khoi-dong-lai'; "song=$(-not $p2.HasExited)"
 $null=(Start-Process $Exe -ArgumentList '--quit' -PassThru).WaitForExit(15000)
