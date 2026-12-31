@@ -19,6 +19,7 @@ namespace MBar
         public bool SolidWhenMaximized { get; set; } = true;
         public bool TrimSides { get; set; } = true;
         public int Corner { get; set; } = 10;
+        public bool MenuCenter { get; set; } = true;
         public bool AllMonitors { get; set; } = true;
 
         static string FilePath => Path.Combine(

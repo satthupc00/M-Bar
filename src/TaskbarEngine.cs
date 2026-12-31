@@ -74,7 +74,7 @@ namespace MBar
 
         // ---------- bảng Start và Search bung theo nút Start ----------
 
-        class Flyout { public bool Start; public RECT Last; public bool Moved; }
+        class Flyout { public bool Start; public RECT Last; public bool Moved; public double Width; }
         readonly Dictionary<IntPtr, Flyout> _flyouts = new Dictionary<IntPtr, Flyout>();
         readonly HashSet<IntPtr> _otherCore = new HashSet<IntPtr>();
 
@@ -109,13 +109,26 @@ namespace MBar
                 f.Last = r;
                 if (!still || !f.Start && IsCloaked(kv.Key)) continue;
                 var box = f.Start ? IntPtr.Zero : b.StartGroup.FirstOrDefault(h => ClassName(h) == "TrayDummySearchControl");
-                // chừa đủ chỗ để bảng không tràn ra ngoài mép phải
-                int room = bar.Right - (int)(660 * GetDpiForWindow(b.Hwnd) / 96.0);
-                int want = box != IntPtr.Zero ? Left(box) : Math.Max(bar.Left, Math.Min(Left(b.StartGroup[0]), room));
+                int width = FlyoutWidth(kv.Key, f, r, GetDpiForWindow(b.Hwnd) / 96.0);
+                int place = _s.MenuCenter ? bar.Left + (bar.Width - width) / 2 : Left(b.StartGroup[0]);
+                // ô tìm kiếm trên taskbar thì bảng Search phải dính vào ô đó; còn lại không để tràn mép phải
+                int want = box != IntPtr.Zero ? Left(box) : Math.Max(bar.Left, Math.Min(place, bar.Right - width));
                 if (r.Left == want) continue;
                 SlideWindow(kv.Key, want, r.Top);
                 f.Moved = true;
             }
+        }
+
+        /// <summary>
+        /// Bề ngang phần nhìn thấy. Cửa sổ Start luôn rộng bằng màn hình, phần thật nằm trong vùng cắt của nó
+        /// (gồm cả bóng đổ rộng bằng nhau ở hai bên, nên trái + phải = bề ngang bảng).
+        /// </summary>
+        static int FlyoutWidth(IntPtr h, Flyout f, RECT r, double scale)
+        {
+            if (!f.Start) return r.Width;
+            if (!IsCloaked(h) && GetWindowRgnBox(h, out var v) > 1 && v.Left + v.Right > 200 * scale)
+                f.Width = Math.Min(r.Width, v.Left + v.Right) / scale;
+            return (int)Math.Round((f.Width > 0 ? f.Width : 648) * scale);
         }
 
         void RestoreFlyouts()

@@ -38,7 +38,7 @@ namespace MBar
             PvClock.Text = DateTime.Now.ToString("h:mm tt\nM/d/yyyy", System.Globalization.CultureInfo.InvariantCulture);
 
             Bind(CStart, v => S.CenterStart = v); Bind(CApps, v => S.CenterApps = v); Bind(CTray, v => S.CenterTray = v);
-            Bind(Solid, v => S.SolidWhenMaximized = v); Bind(Trim, v => S.TrimSides = v); Bind(All, v => S.AllMonitors = v);
+            Bind(Solid, v => S.SolidWhenMaximized = v); Bind(MenuC, v => S.MenuCenter = v); Bind(Trim, v => S.TrimSides = v); Bind(All, v => S.AllMonitors = v);
             Auto.Click += (o, e) => { try { Settings.AutoStart = Auto.IsChecked == true; } catch { Auto.IsChecked = Settings.AutoStart; } };
             Gap.ValueChanged += (o, e) => Edit(() => S.Gap = (int)Gap.Value);
             Off.ValueChanged += (o, e) => Edit(() => S.Offset = (int)Off.Value);
@@ -71,7 +71,7 @@ namespace MBar
             CStart.IsChecked = S.CenterStart; CApps.IsChecked = S.CenterApps; CTray.IsChecked = S.CenterTray;
             Solid.IsChecked = S.SolidWhenMaximized; All.IsChecked = S.AllMonitors; Auto.IsChecked = Settings.AutoStart;
             Gap.Value = S.Gap; Off.Value = S.Offset; Op.Value = S.Transparency;
-            Trim.IsChecked = S.TrimSides; Rad.Value = S.Corner;
+            Trim.IsChecked = S.TrimSides; MenuC.IsChecked = S.MenuCenter; Rad.Value = S.Corner;
             KClear.IsChecked = !S.Blur; KBlur.IsChecked = S.Blur;
             foreach (RadioButton r in Colors.Children) r.IsChecked = string.Equals((string)r.Tag, S.Color, StringComparison.OrdinalIgnoreCase);
             _syncing = false;

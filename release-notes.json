@@ -1,10 +1,11 @@
 {
-  "version": "1.1.0",
+  "version": "1.2.0",
   "date": "2026-12-31",
   "new": [
-    "Nền taskbar chỉ hiện ở phần có nội dung, lược bỏ phần thừa hai bên",
-    "Chỉnh độ bo góc của nền"
+    "Bảng Start mở ở giữa màn hình, tắt tuỳ chọn này thì bảng mở ngay trên nút Start"
   ],
-  "improved": [],
+  "improved": [
+    "Canh vị trí bảng Start theo đúng bề ngang thật, kể cả khi bạn kéo bảng to nhỏ"
+  ],
   "fixed": []
 }

@@ -35,7 +35,7 @@ $jit=@{}; $sw=[Diagnostics.Stopwatch]::StartNew(); while($sw.ElapsedMilliseconds
 $sx=[W]::X('Start')
 [W]::keybd_event(0x5B,0,0,[UIntPtr]::Zero);[W]::keybd_event(0x5B,0,2,[UIntPtr]::Zero); Start-Sleep 3; Shot 'start-menu'
 $core=[W]::Core(0); $core
-$menuOk = $core -match "core Start cloak=0 vis=True $sx,"; "menu start dung cho: $menuOk"
+$mx=if($core -match 'core Start cloak=0 vis=True (-?\d+),'){[int]$matches[1]}; $menuOk=[math]::Abs($mx-188) -le 3; "menu start x=$mx, can giua 188: $menuOk"
 [W]::keybd_event(0x1B,0,0,[UIntPtr]::Zero);[W]::keybd_event(0x1B,0,2,[UIntPtr]::Zero); Start-Sleep 1
 [W]::keybd_event(0x5B,0,0,[UIntPtr]::Zero);[W]::keybd_event(0x53,0,0,[UIntPtr]::Zero);[W]::keybd_event(0x53,0,2,[UIntPtr]::Zero);[W]::keybd_event(0x5B,0,2,[UIntPtr]::Zero); Start-Sleep 3; Shot 'search'; [W]::Core(0)
 [W]::keybd_event(0x1B,0,0,[UIntPtr]::Zero);[W]::keybd_event(0x1B,0,2,[UIntPtr]::Zero); Start-Sleep 1
@@ -46,8 +46,11 @@ Start-Process notepad -WindowStyle Maximized; Start-Sleep 3; Shot 'phong-to'
 $null=(Start-Process $Exe -ArgumentList '--quit' -PassThru).WaitForExit(15000); Start-Sleep 2; Shot 'thoat'
 "exit=$($p.HasExited)"; Get-Content $S; Get-Content "$env:APPDATA\M Bar\log.txt" -Encoding UTF8
 $rg1=[W]::Rgn(); $e0=[W]::X('Start'); $t0=[W]::X('TrayNotifyWnd'); $dead=$p.HasExited
-$j=Get-Content $S -Raw | ConvertFrom-Json; $j.Blur=$true; $j.CenterTray=$false; $j.Color='#1C3A6E'; $j | ConvertTo-Json | Set-Content $S
+$j=Get-Content $S -Raw | ConvertFrom-Json; $j.Blur=$true; $j.CenterTray=$false; $j.MenuCenter=$false; $j.Color='#1C3A6E'; $j | ConvertTo-Json | Set-Content $S
 Stop-Process -Name notepad -Force; $p2=Start-Process $Exe -ArgumentList '--tray' -PassThru; Start-Sleep 3; Shot 'kinh-mo-tray-goc'
+[W]::keybd_event(0x5B,0,0,[UIntPtr]::Zero);[W]::keybd_event(0x5B,0,2,[UIntPtr]::Zero); Start-Sleep 3; Shot 'start-theo-nut'
+$core=[W]::Core(0); $mx=if($core -match 'core Start cloak=0 vis=True (-?\d+),'){[int]$matches[1]}; if($mx -ne 174){$menuOk=$false}; "menu start x=$mx, theo nut 174"
+[W]::keybd_event(0x1B,0,0,[UIntPtr]::Zero);[W]::keybd_event(0x1B,0,2,[UIntPtr]::Zero); Start-Sleep 1
 Stop-Process -Name explorer -Force; Start-Sleep 8; Shot 'explorer-khoi-dong-lai'; "song=$(-not $p2.HasExited)"
 $null=(Start-Process $Exe -ArgumentList '--quit' -PassThru).WaitForExit(15000)
 Start-Sleep 1; [W]::keybd_event(0x5B,0,0,[UIntPtr]::Zero);[W]::keybd_event(0x5B,0,2,[UIntPtr]::Zero); Start-Sleep 3; Shot 'start-sau-khi-thoat'; [W]::Core(0)

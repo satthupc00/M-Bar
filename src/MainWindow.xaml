@@ -88,6 +88,7 @@
           <Slider x:Name="Gap" Maximum="120" AutomationProperties.Name="Khoảng cách icon và system tray"/>
           <DockPanel Margin="0,12,0,4"><TextBlock x:Name="OffV" DockPanel.Dock="Right" Foreground="{StaticResource Muted}"/><TextBlock Text="Lệch trái / phải"/></DockPanel>
           <Slider x:Name="Off" Minimum="-100" Maximum="100" ToolTip="Bấm đúp để về chính giữa" AutomationProperties.Name="Lệch trái phải"/>
+          <CheckBox x:Name="MenuC" Height="34" Margin="0,10,0,0" Content="Bảng Start mở ở giữa màn hình" ToolTip="Tắt: bảng Start mở ngay trên nút Start"/>
         </StackPanel>
         <Border Grid.Column="1" BorderBrush="{StaticResource Line}" BorderThickness="1,0,0,0">
           <StackPanel Margin="20,16,20,0">
