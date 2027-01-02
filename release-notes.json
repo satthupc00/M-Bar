@@ -1,7 +1,9 @@
 {
-  "version": "1.3.0",
-  "date": "2026-12-31",
-  "new": ["Nút Kiểm tra lỗi: ghi lại hoạt động của taskbar trong 10 giây rồi copy sẵn báo cáo để gửi"],
-  "improved": [],
+  "version": "1.3.1",
+  "date": "2027-01-02",
+  "new": [],
+  "improved": [
+    "Tự tạo lại shortcut trong Start Menu nếu bị mất, để gõ tên app là tìm ra"
+  ],
   "fixed": []
 }

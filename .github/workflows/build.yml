@@ -32,6 +32,22 @@ jobs:
           Start-Sleep 2
           & build\test.ps1 $exe *>&1 | Tee-Object -FilePath dist\log.txt
           if (-not (Select-String -Path dist\log.txt -Pattern '^PASS' -Quiet)) { exit 1 }
+      - name: Test shortcut Start Menu
+        timeout-minutes: 2
+        shell: powershell
+        run: |
+          $exe = "$env:LOCALAPPDATA\Programs\M Bar\MBar.exe"
+          $lnk = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\M Bar.lnk"
+          Start-Process $exe -ArgumentList '--quit' -PassThru | ForEach-Object { $null = $_.WaitForExit(15000) }
+          if (-not (Test-Path $lnk)) { throw 'bo cai khong tao shortcut' }
+          Remove-Item $lnk
+          Start-Process $exe -ArgumentList '--tray'
+          for ($i = 0; $i -lt 30 -and -not (Test-Path $lnk); $i++) { Start-Sleep 1 }
+          if (-not (Test-Path $lnk)) { throw 'app khong tao lai shortcut' }
+          $to = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk).TargetPath
+          Start-Process $exe -ArgumentList '--quit' -PassThru | ForEach-Object { $null = $_.WaitForExit(15000) }
+          if ($to -ne $exe) { throw "shortcut sai dich: $to" }
+          "PASS shortcut -> $to"
       - name: Luu anh test
         if: always()
         shell: bash

@@ -44,6 +44,10 @@ namespace MBar
             Settings = Settings.Load(out bool firstRun);
             if (firstRun) { Settings.AutoStart = true; Settings.Save(); }
 
+            // chỉ với bản đã cài (có trình gỡ cạnh exe)
+            var exe = System.Reflection.Assembly.GetExecutingAssembly().Location;
+            if (System.IO.File.Exists(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(exe), "unins000.exe"))) StartMenuShortcut.Ensure("M Bar", exe);
+
             _engine = new TaskbarEngine(Settings);
             BuildTray();
             Listen(_show, ShowWindow);
